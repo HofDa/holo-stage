@@ -51,6 +51,17 @@ On the very first start a short tutorial walks through setup: building the pyram
 
 **Buttons → Assign button**, then press the physical button. It works with keyboard keys, USB/Bluetooth gamepads, arcade encoders and joystick directions. The *Live input* box shows what the app receives. Touching a tile on the screen presses that player's button, which is handy without hardware.
 
+## Test camera tracking
+
+Open **Setup → Camera** on the phone over HTTPS and mount the rear camera about 60 cm above a 50 × 50 cm board. Start with matte red, yellow, green or blue pieces, 30–40 mm across. After starting the camera, the preview shows the actual video dimensions. Use diffuse lighting and check that all four corners are visible.
+
+- **Set board corners** in clockwise order from the top left. The readout then maps piece and marker positions onto the board in millimetres. Repeat after moving the camera or changing its resolution. The calibration assumes objects are on the board plane.
+- **Colored pieces** shows the detected centers and apparent diameters. **Hands** adds landmarks for up to two hands, highlights a pinch and displays the index fingertip in image pixels.
+- **Markers** detects [AprilTag 36h11 prints](https://github.com/AprilRobotics/apriltag-imgs/tree/master/tag36h11). Leave a light margin around each printed tag. The readout shows its ID and the direction of its indicated edge, measured clockwise from the positive X axis.
+- Compare the detector rates and processing times while testing occlusion and camera distances. Use the camera light control when the browser exposes it.
+
+The detectors load from their published asset servers on first use and run in a local worker. Video frames stay on the device. Use a connection for the first load of each detector. Leaving the Camera tab or hiding the app releases the camera. The Camera tab is a setup diagnostic for the physical prototype.
+
 ## Wiring physical buttons
 
 All of these work without drivers, using the *Assign button* step above:
@@ -67,6 +78,7 @@ All of these work without drivers, using the *Assign button* step above:
 | `app.js` | storage, stage, button input |
 | `story.js` | story engine and the prompts shown in the hologram |
 | `ui.js` | setup panel and story editor |
+| `vision.js`, `vision-worker.js` | camera diagnostics and local vision processing |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA install and offline support |
 | `demo/` | volcano demo clips |
 
