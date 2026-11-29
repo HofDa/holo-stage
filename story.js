@@ -23,6 +23,8 @@ const Story = {
   down: [false, false, false, false],
   lastPress: [-1e9, -1e9, -1e9, -1e9],
   lastInput: 0, sceneStart: 0,
+  nextHudUpdate: 0,
+  lastMeter: '',
   now: 0,                   // story clock in ms; stands still while paused
   t: 0,                     // ms in the current scene
   s: {},                    // state of the current scene
@@ -156,11 +158,20 @@ const Story = {
     const idle = state.story.idleReset * 1000;
     if (this.phase === 'scene' && this.scene.type !== 'chapter' && !this.s.busy && idle > 0 && panel.hidden
       && this.now - this.lastInput > idle) return this.attract();
-    this.render();
+    // Input and scene transitions render immediately. Only the time-dependent
+    // HUD needs periodic work. The simulation and progress meter tick every frame.
+    if (this.now >= this.nextHudUpdate && (!panel.hidden ||
+      this.phase === 'scene' && this.scene.type !== 'chapter' ||
+      this.phase === 'attract' && this.s.count != null)) this.render();
   },
 
   /* ---- picture ---- */
-  meter(v) { stage.style.setProperty('--meter', Math.max(0, Math.min(1, v)).toFixed(3)); },
+  meter(v) {
+    const value = Math.max(0, Math.min(1, v)).toFixed(3);
+    if (value === this.lastMeter) return;
+    this.lastMeter = value;
+    stage.style.setProperty('--meter', value);
+  },
   flash() {
     stage.classList.remove('flash'); void stage.offsetWidth; stage.classList.add('flash');
   },
@@ -181,6 +192,7 @@ const Story = {
     this.showAll(id, false, () => { if (token === this.token) then(); });
   },
   render() {
+    this.nextHudUpdate = this.now + 100;
     const h = this.running() ? this.handler() : null;
     players.forEach((p, i) => {
       const html = h ? h.hud(this.scene, this, i) : '';
@@ -215,6 +227,7 @@ const HANDLERS = {
       const wait = Math.max(1, state.story.joinSeconds) * 1000;
       if (S.joined.size >= 4) S.s.count = Math.min(S.s.count ?? wait, 1200);
       else S.s.count = S.s.count == null ? wait : Math.max(S.s.count, 3000);
+      S.onchange?.();
     },
     tick(sc, S, dt) {
       if (S.s.count == null) return;

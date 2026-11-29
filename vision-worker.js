@@ -11,6 +11,27 @@ const hueColor = new Uint8Array(180);
 hueColor.fill(1, 0, 11).fill(1, 170);
 hueColor.fill(2, 21, 38).fill(3, 40, 87).fill(4, 94, 134);
 
+// OpenCV's 8-bit HSV conversion uses 12 fractional bits. Classify RGBA
+// directly so dim and low-saturation pixels never need a hue or a WASM copy.
+const saturationScale = new Int32Array(256);
+const hueScale = new Int32Array(256);
+for (let i = 1; i < 256; i++) {
+  saturationScale[i] = Math.round(255 * 4096 / i);
+  hueScale[i] = Math.round(180 * 4096 / (6 * i));
+}
+function colorLabel(r, g, b) {
+  const value = Math.max(r, g, b);
+  if (value < 65) return 0;
+  const range = value - Math.min(r, g, b);
+  if (((range * saturationScale[value] + 2048) >> 12) < 100) return 0;
+  let hue;
+  if (value === r) hue = g - b;
+  else if (value === g) hue = b - r + 2 * range;
+  else hue = r - g + 4 * range;
+  hue = (hue * hueScale[range] + 2048) >> 12;
+  return hueColor[hue < 0 ? hue + 180 : hue];
+}
+
 async function loadColor() {
   if (!self.cv) {
     // Both Emscripten loaders use this global during initialization.
@@ -21,48 +42,54 @@ async function loadColor() {
   }
   // OpenCV's runtime thenable passes itself to its callback.
   const { cv } = await new Promise(resolve => self.cv.then(cv => resolve({ cv })));
+  const mask = new cv.Mat();
+  const contours = new cv.MatVector();
+  const hierarchy = new cv.Mat();
+  let labels;
   return image => {
     const { width, height } = image;
-    const src = cv.matFromImageData(image);
-    const hsv = new cv.Mat();
-    const masks = colorNames.map(() => cv.Mat.zeros(height, width, cv.CV_8UC1));
-    const spots = [];
-    try {
-      cv.cvtColor(src, hsv, cv.COLOR_RGBA2RGB);
-      cv.cvtColor(hsv, hsv, cv.COLOR_RGB2HSV);
-      const pixels = hsv.data;
-      const channels = masks.map(mask => mask.data);
-      const counts = new Uint32Array(colorNames.length);
-      for (let i = 0, j = 0; i < width * height; i++, j += 3) {
-        if (pixels[j + 1] < 100 || pixels[j + 2] < 65) continue;
-        const index = hueColor[pixels[j]] - 1;
-        if (index < 0) continue;
-        channels[index][i] = 255;
-        counts[index]++;
+    const pixels = image.data;
+    if (labels?.length !== width * height) labels = new Uint8Array(width * height);
+    const bounds = colorNames.map(() => ({ left: width, right: -1, top: height, bottom: -1, count: 0 }));
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i++) {
+        const j = i * 4;
+        const label = colorLabel(pixels[j], pixels[j + 1], pixels[j + 2]);
+        labels[i] = label;
+        if (!label) continue;
+        const box = bounds[label - 1];
+        box.left = Math.min(box.left, x);
+        box.right = Math.max(box.right, x);
+        box.top = Math.min(box.top, y);
+        box.bottom = y;
+        box.count++;
       }
-      for (const [index, color] of colorNames.entries()) {
-        if (counts[index] < 60) continue;
-        const contours = new cv.MatVector();
-        const hierarchy = new cv.Mat();
-        try {
-          cv.findContours(masks[index], contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
-          for (let i = 0; i < contours.size(); i++) {
-            const contour = contours.get(i);
-            try {
-              const area = cv.contourArea(contour);
-              if (area < 60 || area > width * height * 0.06) continue;
-              const perimeter = cv.arcLength(contour, true);
-              if (4 * Math.PI * area / (perimeter * perimeter) < 0.45) continue;
-              const m = cv.moments(contour);
-              spots.push({ color, x: m.m10 / m.m00, y: m.m01 / m.m00, diameter: 2 * Math.sqrt(area / Math.PI) });
-            } finally { contour.delete(); }
-          }
-        } finally { contours.delete(); hierarchy.delete(); }
-      }
-      return spots.sort((a, b) => b.diameter - a.diameter).slice(0, 24);
-    } finally {
-      for (const mat of [src, hsv, ...masks]) mat.delete();
     }
+    const spots = [];
+    for (const [index, box] of bounds.entries()) {
+      if (box.count < 60) continue;
+      // Run contours only where this color actually occurred, at full camera resolution.
+      const w = box.right - box.left + 1;
+      mask.create(box.bottom - box.top + 1, w, cv.CV_8UC1);
+      const channel = mask.data;
+      for (let y = box.top, k = 0; y <= box.bottom; y++) {
+        const row = y * width + box.left;
+        for (let x = 0; x < w; x++) channel[k++] = labels[row + x] === index + 1 ? 255 : 0;
+      }
+      cv.findContours(mask, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE, new cv.Point(box.left, box.top));
+      for (let i = 0; i < contours.size(); i++) {
+        const contour = contours.get(i);
+        try {
+          const area = cv.contourArea(contour);
+          if (area < 60 || area > width * height * 0.06) continue;
+          const perimeter = cv.arcLength(contour, true);
+          if (4 * Math.PI * area / (perimeter * perimeter) < 0.45) continue;
+          const m = cv.moments(contour);
+          spots.push({ color: colorNames[index], x: m.m10 / m.m00, y: m.m01 / m.m00, diameter: 2 * Math.sqrt(area / Math.PI) });
+        } finally { contour.delete(); }
+      }
+    }
+    return spots.sort((a, b) => b.diameter - a.diameter).slice(0, 24);
   };
 }
 
@@ -106,6 +133,7 @@ async function loadTags() {
 
 const loaders = { color: loadColor, hands: loadHands, tags: loadTags };
 
+let frameContext;
 self.onmessage = async ({ data }) => {
   if (data.load) {
     const name = data.load;
@@ -113,11 +141,29 @@ self.onmessage = async ({ data }) => {
     loading.add(name);
     try {
       detectors[name] = await loaders[name]();
-      postMessage({ ready: name });
+      postMessage({ ready: name, acceptsFrames: typeof OffscreenCanvas === 'function' && typeof VideoFrame === 'function' });
     } catch (error) {
       postMessage({ failed: name, detail: error.message });
     } finally { loading.delete(name); }
     return;
+  }
+
+  let image = data.image;
+  if (data.frame) {
+    try {
+      if (!frameContext) {
+        const canvas = new OffscreenCanvas(data.width, data.height);
+        frameContext = canvas.getContext('2d', { willReadFrequently: !data.modes.includes('hands') });
+      }
+      const canvas = frameContext.canvas;
+      if (canvas.width !== data.width) canvas.width = data.width;
+      if (canvas.height !== data.height) canvas.height = data.height;
+      frameContext.drawImage(data.frame, 0, 0, data.width, data.height);
+      image = data.modes.includes('hands') ? canvas : frameContext.getImageData(0, 0, data.width, data.height);
+    } catch {
+      postMessage({ pixelsRequired: true });
+      return;
+    } finally { data.frame.close(); }
   }
 
   const results = {};
@@ -125,7 +171,7 @@ self.onmessage = async ({ data }) => {
   for (const name of data.modes) {
     try {
       const start = performance.now();
-      results[name] = detectors[name](data.image, data.timestamp);
+      results[name] = detectors[name](image, data.timestamp);
       duration[name] = performance.now() - start;
     } catch (error) {
       delete detectors[name];

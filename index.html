@@ -55,6 +55,8 @@
     <div id="tStatus" class="t-status t-story" aria-live="polite"></div>
   </div>
 
+  <button id="backToEditor" hidden data-i18n="backToEditor">Back to story editor</button>
+
   <aside id="panel" class="panel" aria-label="Setup" data-i18n-aria="setupAria" hidden>
     <header class="panel-head">
       <div class="row spread">
@@ -115,34 +117,34 @@
 
     <!-- ------------------------------------------------------------ Story -->
     <section class="tab" id="tab-story" role="tabpanel" aria-labelledby="tab-btn-story" tabindex="0">
-      <div id="storyEmpty" class="empty" hidden>
-        <h2 class="plain" data-i18n="emptyTitle">Tell a story in the pyramid</h2>
-        <p data-i18n-html="emptyBodyHtml">A story is a row of scenes. <b>Animations</b> play by themselves. In between, the story stops and waits for the group: everyone holds their button <b>together</b>, agrees on a <b>quiz</b> answer, or <b>takes turns</b>.</p>
-        <div class="row">
-          <button class="primary" data-demo data-i18n="loadDemoStory">Load the volcano demo story</button>
-        </div>
-        <p class="hint" data-i18n-html="emptyHintHtml">Or add your videos under <i>Videos</i> and build your own below.</p>
+      <div id="storyMeta">
+        <label class="story-title-field"><span data-i18n="storyTitle">Story title</span>
+          <input id="sTitle" placeholder="What is your story called?" data-i18n-placeholder="storyTitlePlaceholder">
+        </label>
       </div>
 
-      <div id="storyMeta">
+      <div class="row spread storyboard-head">
+        <h2 data-i18n="scenes">Scenes</h2>
+        <button id="testStory" hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="testStory">Try story</span></button>
+      </div>
+      <ol id="scenes" class="scenes"></ol>
+      <details id="scenePicker" class="add-scene">
+        <summary><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><span id="pickerLabel">Add a scene</span></summary>
+        <div id="addScene"></div>
+      </details>
+      <div id="storyEmpty">
+        <button data-demo data-i18n="loadDemoStory">Load the volcano demo story</button>
+      </div>
+
+      <details class="more" id="storySettings">
+        <summary data-i18n="storySettings">Start screen and playback</summary>
         <div class="seg" role="radiogroup" aria-label="What the pyramid runs" data-i18n-aria="runModeAria">
           <label><input type="radio" name="runMode" value="story"> <span data-i18n="modeStory">Story</span></label>
           <label><input type="radio" name="runMode" value="free"> <span data-i18n="modeFree">Free play</span></label>
         </div>
         <p class="hint" id="modeHint"></p>
-        <div class="grid">
-          <label><span data-i18n="storyTitle">Story title</span> <input id="sTitle" placeholder="Shown on the start screen" data-i18n-placeholder="storyTitlePlaceholder"></label>
-          <label><span data-i18n="attractClip">Start screen clip</span> <select id="sAttract"></select></label>
-        </div>
-      </div>
-
-      <h2 data-i18n="scenes">Scenes</h2>
-      <ol id="scenes" class="scenes"></ol>
-      <div class="add-scene">
-        <span class="hint" data-i18n="addScene">Add a scene</span>
-        <div class="row" id="addScene"></div>
-      </div>
-
+        <label><span data-i18n="attractClip">Start screen video</span> <select id="sAttract"></select></label>
+      </details>
       <details class="more">
         <summary data-i18n="timingAndWording">Timing and wording</summary>
         <div class="grid">

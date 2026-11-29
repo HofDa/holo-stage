@@ -15,6 +15,9 @@ const CurrentsGame = (() => {
   const O2 = new Float32Array(SIZE), O20 = new Float32Array(SIZE);
   const div = new Float32Array(SIZE), p = new Float32Array(SIZE);
   const solid = new Uint8Array(SIZE);
+  const fluidCells = new Uint16Array(SIZE);
+  const neighborCount = new Uint8Array(SIZE);
+  let fluidCount = 0;
 
   // Shared 420x420 square hologram canvas blitted to each pyramid face
   const srcCanvas = document.createElement('canvas');
@@ -85,6 +88,17 @@ const CurrentsGame = (() => {
         if (d2 < 0.08) h += Math.round((1 - d2 / 0.08) * 12);
       }
       for (let y = NY - 1 - h; y < NY; y++) solid[IX(x, y)] = 1;
+    }
+
+    // The pressure solver visits the same fluid cells and walls throughout a level.
+    fluidCount = 0;
+    for (let y = 1; y < NY - 1; y++) {
+      for (let x = 1; x < NX - 1; x++) {
+        const i = IX(x, y);
+        if (solid[i]) continue;
+        fluidCells[fluidCount++] = i;
+        neighborCount[i] = 4 - solid[i-1] - solid[i+1] - solid[i-NX] - solid[i+NX];
+      }
     }
 
     if (G.level === 0) {
@@ -169,17 +183,10 @@ const CurrentsGame = (() => {
       }
     }
     for (let it = 0; it < 12; it++) {
-      for (let y = 1; y < NY - 1; y++) {
-        for (let x = 1; x < NX - 1; x++) {
-          const i = IX(x, y);
-          if (solid[i]) continue;
-          let s = div[i], c = 0;
-          if (!solid[i-1]) { s += p[i-1]; c++; }
-          if (!solid[i+1]) { s += p[i+1]; c++; }
-          if (!solid[i-NX]) { s += p[i-NX]; c++; }
-          if (!solid[i+NX]) { s += p[i+NX]; c++; }
-          p[i] = c ? s / c : 0;
-        }
+      for (let j = 0; j < fluidCount; j++) {
+        const i = fluidCells[j];
+        // Wall pressure was zeroed above, so those terms vanish from the sum.
+        p[i] = (div[i] + p[i-1] + p[i+1] + p[i-NX] + p[i+NX]) / neighborCount[i];
       }
     }
     for (let y = 1; y < NY - 1; y++) {
@@ -517,7 +524,6 @@ const CurrentsGame = (() => {
     // Blit into all 4 Holo Stage pyramid tiles
     for (const pl of playerList) {
       if (!pl.mgCtx) continue;
-      pl.mgCtx.clearRect(0, 0, 420, 420);
       pl.mgCtx.drawImage(srcCanvas, 0, 0);
     }
   }

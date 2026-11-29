@@ -18,10 +18,10 @@ Open setup with the button in the top-left corner (move the mouse or tap the cor
 
 On the very first start a short tutorial walks through setup: building the pyramid, loading videos, building scenes, assigning buttons and playing. Open it again any time with the **?** button at the top of the panel.
 
-*Story → Load the volcano demo story* gives you a complete example to take apart.
+*Story → Open the volcano example* loads a complete example into an empty story.
 
 1. **Videos → Add video…**: choose one clip, or drag individual video files onto the panel. Use plain, upright, unmirrored videos on a black background. The app rotates and flips each one for its face. Square videos fill the tiles best.
-2. **Story**: add scenes in the order they should play. Click a scene to edit it; the stage jumps to it and shows what you type.
+2. **Story**: enter a title and choose what the group should do in the first scene. For a narrated scene, write the text and optionally upload a video right there. In a quiz, enter the question and answers, then choose the correct answer or a vote. Open the options under the answers to change voting rules or branch to another scene. **Done** closes the scene. **Try story** starts a preview and **Back to story editor** returns to your work.
 
 | Scene | What happens |
 |---|---|
@@ -60,7 +60,7 @@ Open **Setup → Camera** on the phone over HTTPS and mount the rear camera abou
 - **Markers** detects [AprilTag 36h11 prints](https://github.com/AprilRobotics/apriltag-imgs/tree/master/tag36h11). Leave a light margin around each printed tag. The readout shows its ID and the direction of its indicated edge, measured clockwise from the positive X axis.
 - Compare the detector rates and processing times while testing occlusion and camera distances. Use the camera light control when the browser exposes it.
 
-The detectors load from their published asset servers on first use and run in a local worker. Video frames stay on the device. Use a connection for the first load of each detector. Leaving the Camera tab or hiding the app releases the camera. The Camera tab is a setup diagnostic for the physical prototype.
+The detectors load from their published asset servers on first use and run in separate local workers. Each detector takes the latest available frame when ready. Video frames stay on the device. Use a connection for the first load of each detector. Leaving the Camera tab or hiding the app releases the camera. The Camera tab is a setup diagnostic for the physical prototype.
 
 ## Wiring physical buttons
 

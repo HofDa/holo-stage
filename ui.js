@@ -27,19 +27,22 @@ function notice(msg, { tone = 'info', ms = 4500 } = {}) {
 const disarmers = new WeakMap();
 function armConfirm(btn, confirmText, onConfirm, timeout = 4500) {
   if (disarmers.has(btn)) { disarmers.get(btn)(); onConfirm(); return; }
-  const orig = btn.textContent;
+  const content = [...btn.childNodes];
+  const ariaLabel = btn.getAttribute('aria-label');
   const cancel = document.createElement('button');
   cancel.textContent = t('cancel');
   let timer;
   const disarm = () => {
     clearTimeout(timer);
     disarmers.delete(btn);
-    btn.textContent = orig;
+    btn.replaceChildren(...content);
+    if (ariaLabel !== null) btn.setAttribute('aria-label', ariaLabel);
     btn.classList.remove('armed');
     cancel.remove();
   };
   disarmers.set(btn, disarm);
   btn.textContent = confirmText;
+  if (ariaLabel !== null) btn.setAttribute('aria-label', confirmText);
   btn.classList.add('armed');
   cancel.onclick = disarm;
   btn.after(cancel);
@@ -63,7 +66,7 @@ function syncLangButtons() {
 
 function renderAddSceneButtons() {
   $('#addScene').innerHTML = Object.entries(SCENE_TYPES).map(([type, T]) =>
-    `<button data-type="${type}" class="add-${type}">${icon(T.icon)}${esc(t(T.labelKey))}</button>`).join('');
+    `<button data-type="${type}" class="add-${type}">${icon(T.icon)}<span><strong>${esc(t('choose_' + type))}</strong><small>${esc(t('how_' + type))}</small></span></button>`).join('');
 }
 
 function applyLang() {
@@ -105,6 +108,7 @@ function pokeCursor() {
 }
 function pokeUI() {
   pokeCursor();
+  if (!transport.classList.contains('show')) syncTransport();
   transport.classList.add('show');
   clearTimeout(uiTimer);
   uiTimer = setTimeout(() => { transport.classList.remove('show'); }, 3500);
@@ -135,6 +139,7 @@ for (const ev of ['pointerup', 'pointercancel']) {
   addEventListener(ev, e => { if (holdPointer === e.pointerId) cancelHold(); });
 }
 function togglePanel(force) {
+  wakeStage();
   cancelHold();
   panel.hidden = force === undefined ? !panel.hidden : !force;
   document.body.classList.toggle('panel-open', !panel.hidden);
@@ -142,12 +147,25 @@ function togglePanel(force) {
   if (panel.hidden) {
     endTour();
     learning = null; closePreview(); renderPlayers();
+    if (Story.running()) Story.render();
     if (panel.contains(document.activeElement)) {
       if (transport.classList.contains('show')) $('#gear').focus();
       else document.activeElement.blur();
     }
   } else {
     panel.querySelector('.tabs [aria-selected="true"]')?.focus();
+  }
+  if (!panel.hidden && previewButton) {
+    const launcher = previewButton;
+    previewButton = null;
+    $('#backToEditor').hidden = true;
+    Story.joined.clear();
+    Story.stop();
+    if (runMode() === 'free') players.forEach(p => p.start());
+    else if (openScene >= 0) Story.preview(openScene);
+    else Story.attract();
+    const fallback = scenesEl.children[openScene]?.querySelector('[data-act="play"]') || $('#testStory');
+    (launcher.isConnected ? launcher : fallback).focus();
   }
   layout();
 }
@@ -239,6 +257,7 @@ function syncTransport() {
 }
 
 Story.onchange = () => {
+  wakeStage();
   document.querySelectorAll('#scenes .scene').forEach((li, i) => li.classList.toggle('playing', Story.phase === 'scene' && Story.idx === i));
   const pause = $('#tPause');
   pause.innerHTML = icon(Story.paused ? 'i-play' : 'i-pause');
@@ -268,75 +287,65 @@ const textArea = (k, value, placeholder) => `<textarea data-k="${k}" rows="2" pl
 const clipSelect = (k, value, emptyLabel) => `<select data-k="${k}">${clipOptions(value, emptyLabel)}</select>`;
 const numInput = (k, value, min, max) => `<input data-k="${k}" type="number" min="${min}" max="${max}" step="1" value="${Number(value) || 0}">`;
 
+const sceneOptions = (label, controls) =>
+  `<details class="scene-options"><summary>${esc(t(label))}</summary><div>${controls}</div></details>`;
+
 function sceneFields(sc) {
+  const prompt = () => field(t('playersRead'), textArea('prompt', locVal(sc, 'prompt'), locPh(sc, 'prompt', sc.type + 'Placeholder')));
+  const waitingClip = () => field(t('whileWaitingLoop'), clipSelect('clip', sc.clip, t('keepPicture')));
+  const successClip = () => field(t('whenMadeItPlay'), clipSelect('successClip', sc.successClip, t('nothingGoOn')));
   if (sc.type === 'chapter') {
-    return `<div class="grid">
+    return `${field(t('captionLabel'), textArea('caption', locVal(sc, 'caption'), locPh(sc, 'caption', 'captionPlaceholder')))}
+      <div class="chapter-video">
         ${field(t('chapterClip'), clipSelect('clip', sc.clip, t('noClipTextOnly')))}
-        ${field(t('loopSeconds'), numInput('seconds', sc.seconds, 0, 600))}
+        <button data-act="importClip">${esc(t('chooseVideoFile'))}</button>
+        <input type="file" data-scene-video accept="video/*,.mp4,.webm,.mov,.m4v,.ogv" hidden>
       </div>
-      ${field(t('captionLabel'), textArea('caption', locVal(sc, 'caption'), locPh(sc, 'caption', 'captionPlaceholder')))}`;
+      ${sceneOptions('playbackTime', field(t('loopSeconds'), numInput('seconds', sc.seconds, 0, 600)))}`;
   }
   if (sc.type === 'together') {
-    return `${field(t('playersRead'), textArea('prompt', locVal(sc, 'prompt'), locPh(sc, 'prompt', 'togetherPlaceholder')))}
-      <div class="grid">
-        ${field(t('whileWaitingLoop'), clipSelect('clip', sc.clip, t('keepPicture')))}
-        ${field(t('holdTogetherFor'), numInput('seconds', sc.seconds, 1, 30))}
-      </div>
-      ${field(t('whenMadeItPlay'), clipSelect('successClip', sc.successClip, t('nothingGoOn')))}
-      <p class="hint">${esc(t('togetherHint'))}</p>`;
+    return `${prompt()}
+      ${field(t('holdTogetherFor'), numInput('seconds', sc.seconds, 1, 30))}
+      ${sceneOptions('sceneVideos', waitingClip() + successClip())}`;
   }
   if (sc.type === 'quiz') {
-    const gotoOptions = a => `<option value="">${esc(t('thenGoOn'))}</option>` + state.story.scenes.map((targetSc, n) =>
-      (targetSc === sc ? '' : `<option value="${targetSc.id}"${a.goto === targetSc.id ? ' selected' : ''}>${esc(t('thenJumpTo', { n: n + 1, title: sceneTitle(targetSc) }))}</option>`)).join('');
-    const rows = sc.answers.map((a, n) => {
-      const L = LETTERS[n];
-      return `<div class="answer">
-        <input type="radio" name="right-${sc.id}" data-k="correct" value="${n}"${sc.correct === n ? ' checked' : ''} title="${esc(t('rightAnswerTitle'))}" aria-label="${esc(t('answerIsRightAria', { letter: L }))}">
-        <input data-a="${n}" data-k="text" value="${esc(locVal(a, 'text'))}" placeholder="${esc(locPh(a, 'text', 'answerPlaceholder', { letter: L }))}" aria-label="${esc(t('answerPlaceholder', { letter: L }))}">
-        <select data-a="${n}" data-k="goto" aria-label="${esc(t('afterAnswerAria', { letter: L }))}">${gotoOptions(a)}</select>
-        <button class="icon" data-act="delAnswer" data-a="${n}" title="${esc(t('removeAnswerTitle'))}" aria-label="${esc(t('removeAnswerAria', { letter: L }))}"${sc.answers.length <= 2 ? ' disabled' : ''}>${icon('i-trash')}</button>
-      </div>`;
+    const rows = sc.answers.map((a, n) => `<div class="answer">
+      <label><span>${esc(t('answerPlaceholder', { letter: LETTERS[n] }))}</span>
+        <input data-a="${n}" data-k="text" value="${esc(locVal(a, 'text'))}" placeholder="${esc(locPh(a, 'text', 'answerPlaceholder', { letter: LETTERS[n] }))}">
+      </label>
+      <button class="icon" data-act="delAnswer" data-a="${n}" aria-label="${esc(t('removeAnswerAria', { letter: LETTERS[n] }))}"${sc.answers.length <= 2 ? ' disabled' : ''}>${icon('i-trash')}</button>
+    </div>`).join('');
+    const correct = sc.answers.map((a, n) => `<option value="${n}"${n === sc.correct ? ' selected' : ''}>${esc(answerLabel(a, n))}</option>`).join('');
+    const paths = sc.answers.map((a, n) => {
+      const targets = state.story.scenes.map((target, i) => target === sc && a.goto !== sc.id ? '' :
+        `<option value="${esc(target.id)}"${a.goto === target.id ? ' selected' : ''}>${esc(t('thenJumpTo', { n: i + 1, title: sceneTitle(target) }))}</option>`).join('');
+      return field(t('afterAnswerAria', { letter: LETTERS[n] }), `<select data-a="${n}" data-k="goto"><option value="">${esc(t('thenGoOn'))}</option>${targets}</select>`);
     }).join('');
     return `${field(t('questionLabel'), textArea('question', locVal(sc, 'question'), locPh(sc, 'question', 'questionPlaceholder')))}
-      <div class="answers-edit">
-        <span class="hint">${esc(t('answersMarkRight'))}</span>
-        ${rows}
-        <div class="row spread">
-          <label class="check"><input type="radio" name="right-${sc.id}" data-k="correct" value="-1"${sc.correct < 0 ? ' checked' : ''}> ${esc(t('noRightVote'))}</label>
-          <button data-act="addAnswer"${sc.answers.length >= 4 ? ' disabled' : ''}>${icon('i-plus')}${esc(t('addAnswer'))}</button>
-        </div>
+      <div class="answers-edit">${rows}
+        <button data-act="addAnswer"${sc.answers.length >= 4 ? ' disabled' : ''}>${icon('i-plus')}${esc(t('addAnswer'))}</button>
       </div>
-      <div class="grid">
-        ${field(t('groupDecides'), `<select data-k="decide">
-          <option value="agree"${sc.decide === 'agree' ? ' selected' : ''}>${esc(t('decideAgree'))}</option>
-          <option value="timer"${sc.decide === 'timer' ? ' selected' : ''}>${esc(t('decideTimer'))}</option>
-        </select>`)}
-        ${sc.decide === 'timer' ? field(t('timeToAnswer'), numInput('seconds', sc.seconds, 3, 120)) : field(t('behindQuestionLoop'), clipSelect('clip', sc.clip, t('keepPicture')))}
-      </div>
-      ${sc.decide === 'timer' ? field(t('behindQuestionLoop'), clipSelect('clip', sc.clip, t('keepPicture'))) : ''}
-      ${field(t('explainLabel'), textArea('explain', locVal(sc, 'explain'), locPh(sc, 'explain', 'explainPlaceholder')))}
-      <p class="hint">${esc(t('quizHint'))}</p>`;
+      ${field(t('correctChoice'), `<select data-k="correct">${correct}<option value="-1"${sc.correct < 0 ? ' selected' : ''}>${esc(t('noRightVote'))}</option></select>`)}
+      ${sceneOptions('quizOptions', field(t('groupDecides'), `<select data-k="decide">
+        <option value="agree"${sc.decide === 'agree' ? ' selected' : ''}>${esc(t('decideAgree'))}</option>
+        <option value="timer"${sc.decide === 'timer' ? ' selected' : ''}>${esc(t('decideTimer'))}</option></select>`) +
+        `<label data-timer${sc.decide === 'timer' ? '' : ' hidden'}>${esc(t('timeToAnswer'))}${numInput('seconds', sc.seconds, 3, 120)}</label>` +
+        field(t('behindQuestionLoop'), clipSelect('clip', sc.clip, t('keepPicture'))) +
+        field(t('explainLabel'), textArea('explain', locVal(sc, 'explain'), locPh(sc, 'explain', 'explainPlaceholder'))))}
+      ${sceneOptions('answerPaths', paths)}`;
   }
   if (sc.type === 'currents') {
-    const lvls = [0, 1, 2, 3].map(n => `<option value="${n}"${Number(sc.level) === n ? ' selected' : ''}>${esc(t(`currentsLvl${n}`))}</option>`).join('');
-    return `${field(t('playersRead'), textArea('prompt', locVal(sc, 'prompt'), locPh(sc, 'prompt', 'currentsPlaceholder')))}
-      <div class="grid">
-        ${field(t('currentsLevelLabel'), `<select data-k="level">${lvls}</select>`)}
-        ${field(t('whenMadeItPlay'), clipSelect('successClip', sc.successClip, t('nothingGoOn')))}
-      </div>
-      <p class="hint">${esc(t('currentsHint'))}</p>`;
+    const levels = [0, 1, 2, 3].map(n => `<option value="${n}"${Number(sc.level) === n ? ' selected' : ''}>${esc(t('currentsLvl' + n))}</option>`).join('');
+    return prompt() + field(t('currentsLevelLabel'), `<select data-k="level">${levels}</select>`) + sceneOptions('sceneVideos', successClip());
   }
   const turnClips = sc.clips.map((id, n) => `<li><span class="tag">${esc(t('turnTag', { n: n + 1 }))}</span><span class="name">${esc(clipName(id) || t('missingClip'))}</span>
       <button class="icon" data-act="upTurn" data-a="${n}" title="${esc(t('moveUp'))}" aria-label="${esc(t('moveTurnUp', { n: n + 1 }))}"${n === 0 ? ' disabled' : ''}>${icon('i-up')}</button>
       <button class="icon" data-act="downTurn" data-a="${n}" title="${esc(t('moveDown'))}" aria-label="${esc(t('moveTurnDown', { n: n + 1 }))}"${n === sc.clips.length - 1 ? ' disabled' : ''}>${icon('i-down')}</button>
       <button class="icon" data-act="delTurn" data-a="${n}" title="${esc(t('remove'))}" aria-label="${esc(t('removeTurn', { n: n + 1 }))}">${icon('i-trash')}</button></li>`).join('');
-  return `${field(t('playersRead'), textArea('prompt', locVal(sc, 'prompt'), locPh(sc, 'prompt', 'turnsPlaceholder')))}
-    ${field(t('whileWaitingLoop'), clipSelect('clip', sc.clip, t('keepPicture')))}
-    <div class="answers-edit">
-      <span class="hint">${esc(t('turnsHint'))}</span>
-      <ol class="p-clips">${turnClips}</ol>
-      <select data-add="clips" aria-label="${esc(t('addTurnClipAria'))}"${clips.size ? '' : ' disabled'}>${clipOptions('', t('addTurnClipOption'))}</select>
-    </div>`;
+  return prompt() + sceneOptions('turnVideos', waitingClip() +
+    `<p class="hint">${esc(t('turnsHint'))}</p>
+    <ol class="p-clips">${turnClips}</ol>
+    <select data-add="clips" aria-label="${esc(t('addTurnClipAria'))}"${clips.size ? '' : ' disabled'}>${clipOptions('', t('addTurnClipOption'))}</select>`);
 }
 
 function analyzeStory(list) {
@@ -374,9 +383,38 @@ function analyzeStory(list) {
   return { reachable, canFinish };
 }
 
+function answerLabel(answer, n) {
+  const text = getLoc(answer, 'text', state.lang, { fallback: true }).trim();
+  return text ? LETTERS[n] + ' · ' + text : t('answerPlaceholder', { letter: LETTERS[n] });
+}
+
+function sceneIssue(sc) {
+  if (sc.type === 'quiz') {
+    if (!getLoc(sc, 'question', state.lang, { fallback: true }).trim()) return t('needQuestion');
+    const missing = sc.answers.findIndex(a => !getLoc(a, 'text', state.lang, { fallback: true }).trim());
+    if (missing >= 0) return t('needAnswer', { letter: LETTERS[missing] });
+  }
+  if ([sc.clip, sc.successClip, ...(sc.clips || [])].some(id => id && !clips.has(id))) return t('needVideo');
+  return '';
+}
+
+function updateSceneIssue(li, sc) {
+  const issue = sceneIssue(sc);
+  const badge = li.querySelector('[data-incomplete]');
+  badge.hidden = !issue;
+  badge.title = issue;
+  const hint = li.querySelector('[data-issue]');
+  if (hint) {
+    hint.textContent = issue;
+    hint.hidden = !issue;
+  }
+}
+
 function renderScenes() {
   const list = state.story.scenes;
   if (openScene >= list.length) openScene = -1;
+  const previous = scenesEl.querySelector('.scene.open');
+  const expanded = previous ? [...previous.querySelectorAll('.scene-options')].map(el => el.open) : [];
   const { reachable, canFinish } = analyzeStory(list);
   scenesEl.innerHTML = list.map((sc, i) => {
     const open = i === openScene;
@@ -384,21 +422,22 @@ function renderScenes() {
     const branches = sc.type === 'quiz' && sc.answers.some(a => a.goto);
     const unreach = !reachable.has(i);
     const loop = !unreach && !canFinish.has(i);
-    const warn = (sc.type === 'quiz' && (!getLoc(sc, 'question', state.lang, { fallback: true }).trim() || sc.answers.filter(a => getLoc(a, 'text', state.lang, { fallback: true }).trim()).length < 2))
-      || (sc.clip && !clips.has(sc.clip))
-      || (sc.successClip && !clips.has(sc.successClip))
-      || (sc.clips?.some(id => !clips.has(id)));
-    return `<li class="scene is-${sc.type}${open ? ' open' : ''}${Story.phase === 'scene' && Story.idx === i ? ' playing' : ''}" data-i="${i}">
+    const issue = sceneIssue(sc);
+    return `<li class="scene is-${sc.type}${open ? ' open' : ''}${Story.phase === 'scene' && Story.idx === i ? ' playing' : ''}" data-i="${i}" data-id="${esc(sc.id)}">
       <button class="scene-head" data-act="toggle" aria-expanded="${open}">
-        <span class="node">${icon(T.icon)}</span>
+        <span class="node" aria-label="${esc(t('sceneNumber', { n: i + 1 }))}">${i + 1}</span>
         <span class="scene-title">${esc(sceneTitle(sc))}</span>
-        <span class="scene-meta">${branches ? `<span class="scene-badge">${esc(t('badgeBranches'))}</span>` : ''}${unreach ? `<span class="scene-badge warn" title="${esc(t('badgeUnreachableTitle'))}">${esc(t('badgeUnreachable'))}</span>` : ''}${loop ? `<span class="scene-badge err" title="${esc(t('badgeLoopTitle'))}">${esc(t('badgeLoop'))}</span>` : ''}${warn ? `<span class="scene-badge warn" title="${esc(t('badgeWarnTitle'))}">!</span>` : ''}<span class="scene-kind">${esc(t(T.labelKey))}</span></span>
+        <span class="scene-meta">${branches ? `<span class="scene-badge">${esc(t('badgeBranches'))}</span>` : ''}${unreach ? `<span class="scene-badge warn" title="${esc(t('badgeUnreachableTitle'))}">${esc(t('badgeUnreachable'))}</span>` : ''}${loop ? `<span class="scene-badge err" title="${esc(t('badgeLoopTitle'))}">${esc(t('badgeLoop'))}</span>` : ''}<span data-incomplete class="scene-badge warn" title="${esc(issue)}"${issue ? '' : ' hidden'}>${esc(t('incompleteScene'))}</span><span class="scene-kind">${esc(t(T.labelKey))}</span></span>
       </button>
       ${open ? `<div class="scene-body">${sceneFields(sc)}
+        <p class="scene-feedback" data-issue${issue ? '' : ' hidden'}>${esc(issue)}</p>
         ${unreach ? `<p class="hint">${esc(t('warnUnreachable'))}</p>` : ''}
         ${loop ? `<p class="hint">${esc(t('warnLoop'))}</p>` : ''}
         <div class="row spread scene-actions">
-          <button data-act="play">${icon('i-play')}${esc(t('playFromHere'))}</button>
+          <div class="row">
+            <button class="primary" data-act="done">${esc(t('finishScene'))}</button>
+            <button data-act="play">${icon('i-play')}${esc(t('playFromHere'))}</button>
+          </div>
           <div class="row">
             <button class="icon" data-act="up" title="${esc(t('moveEarlier'))}" aria-label="${esc(t('moveEarlier'))}"${i === 0 ? ' disabled' : ''}>${icon('i-up')}</button>
             <button class="icon" data-act="down" title="${esc(t('moveLater'))}" aria-label="${esc(t('moveLater'))}"${i === list.length - 1 ? ' disabled' : ''}>${icon('i-down')}</button>
@@ -408,8 +447,15 @@ function renderScenes() {
         </div></div>` : ''}
     </li>`;
   }).join('');
+  const current = scenesEl.querySelector('.scene.open');
+  if (previous && current?.dataset.id === previous.dataset.id) {
+    current.querySelectorAll('.scene-options').forEach((el, i) => { el.open = !!expanded[i]; });
+  }
   $('#storyEmpty').hidden = list.length > 0;
-  $('.add-scene .hint').textContent = openScene >= 0 ? t('insertSceneAfter', { n: openScene + 1 }) : t('addScene');
+  $('#testStory').hidden = !list.length;
+  if (!list.length) $('#scenePicker').open = true;
+  $('#pickerLabel').textContent = !list.length ? t('firstScene') : openScene >= 0
+    ? t('insertSceneAfter', { n: openScene + 1 }) : t('addScene');
   $('#modeHint').textContent = state.mode === 'free'
     ? t('modeHintFree')
     : list.length ? t('modeHintStory')
@@ -434,6 +480,7 @@ $('#addScene').onclick = e => {
   if (type !== 'chapter' && type !== 'currents') sc.clip = list[at - 1]?.clip || state.story.attractClip || '';
   list.splice(at, 0, sc);
   openScene = at;
+  $('#scenePicker').open = false;
   storyChanged();
   scenesEl.children[at]?.querySelector('textarea, select')?.focus();
 };
@@ -446,20 +493,27 @@ scenesEl.addEventListener('click', e => {
   const sc = list[i];
   const a = Number(btn.dataset.a);
   switch (btn.dataset.act) {
+    case 'importClip': btn.closest('.chapter-video').querySelector('input[type=file]').click(); return;
+    case 'done':
     case 'toggle':
       openScene = openScene === i ? -1 : i;
       renderScenes();
+      scenesEl.children[i].querySelector('.scene-head').focus();
       if (openScene >= 0 && Story.running()) Story.preview(i);
       return;
-    case 'play': Story.running() && Story.preview(i); return;
+    case 'play': testFrom(i, btn); return;
     case 'up': [list[i - 1], list[i]] = [list[i], list[i - 1]]; openScene = i - 1; break;
     case 'down': [list[i + 1], list[i]] = [list[i], list[i + 1]]; openScene = i + 1; break;
     case 'dup': list.splice(i + 1, 0, { ...clone(sc), id: uid() }); openScene = i + 1; break;
     case 'del':
-      list.splice(i, 1);
-      list.forEach(other => other.answers?.forEach(ans => { if (ans.goto === sc.id) ans.goto = ''; }));
-      openScene = -1;
-      break;
+      armConfirm(btn, t('confirmDelete'), () => {
+        list.splice(i, 1);
+        list.forEach(other => other.answers?.forEach(ans => { if (ans.goto === sc.id) ans.goto = ''; }));
+        openScene = -1;
+        storyChanged();
+        (scenesEl.children[Math.min(i, list.length - 1)]?.querySelector('.scene-head') || $('#scenePicker summary')).focus();
+      });
+      return;
     case 'addAnswer': sc.answers.push({ text: '', goto: '' }); break;
     case 'delAnswer':
       sc.answers.splice(a, 1);
@@ -471,9 +525,17 @@ scenesEl.addEventListener('click', e => {
     default: return;
   }
   storyChanged();
+  const sceneEl = scenesEl.children[openScene];
+  if (btn.dataset.act === 'addAnswer' || btn.dataset.act === 'delAnswer') {
+    const next = btn.dataset.act === 'addAnswer' ? sc.answers.length - 1 : Math.min(a, sc.answers.length - 1);
+    sceneEl.querySelectorAll('[data-k="text"]')[next].focus();
+  } else {
+    const nextButton = sceneEl?.querySelector('[data-act="' + btn.dataset.act + '"]:not(:disabled)');
+    (nextButton || sceneEl?.querySelector('.scene-head'))?.focus();
+  }
 });
 
-// Typing updates the hologram live: the stage redraws its prompts from the scene every frame.
+// Save edits without rebuilding the field that holds the cursor.
 const LOC_KEYS = new Set(['caption', 'prompt', 'question', 'explain', 'text']);
 scenesEl.addEventListener('input', e => {
   const el = e.target;
@@ -491,15 +553,43 @@ scenesEl.addEventListener('input', e => {
   else target[k] = el.type === 'number' || k === 'correct' || k === 'level' ? Number(el.value) || 0 : el.value;
   save();
   li.querySelector('.scene-title').textContent = sceneTitle(sc);
+  if (k === 'text') li.querySelector('[data-k="correct"]').options[el.dataset.a].textContent = answerLabel(target, Number(el.dataset.a));
+  updateSceneIssue(li, sc);
 });
 // Choices that change what plays restart the scene on the stage.
 scenesEl.addEventListener('change', e => {
   const el = e.target;
+  if (el.matches('[data-scene-video]') && el.files.length) {
+    const scene = state.story.scenes[Number(el.closest('.scene').dataset.i)];
+    queueFiles([el.files[0]], scene);
+    el.value = '';
+    return;
+  }
   if (!el.dataset.k || el.tagName === 'TEXTAREA' || el.type === 'text') return;
-  if (el.dataset.k === 'decide') return storyChanged();
+  if (el.dataset.k === 'decide') el.closest('.scene').querySelector('[data-timer]').hidden = el.value !== 'timer';
   const i = Number(el.closest('.scene').dataset.i);
   if (Story.phase === 'scene' && Story.idx === i) Story.preview(i);
 });
+
+let previewButton = null;
+function testFrom(i, launcher) {
+  previewButton = launcher;
+  togglePanel(false);
+  Story.joined.clear();
+  Story.joined.add(0);
+  Story.preview(i);
+  $('#backToEditor').hidden = false;
+  $('#backToEditor').focus();
+}
+$('#testStory').onclick = e => testFrom(0, e.currentTarget);
+$('#backToEditor').onclick = () => togglePanel(true);
+addEventListener('keydown', e => {
+  if (previewButton && e.key === 'Escape') {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    togglePanel(true);
+  }
+}, true);
 
 function renderStoryMeta() {
   const S = state.story;
@@ -821,10 +911,11 @@ function renderBuiltinPacks() {
   if (!host || typeof BUILTIN_PACKS === 'undefined') return;
   host.innerHTML = '';
   const offline = isOfflineRemote();
+  const installedNames = new Set(Array.from(clips.values(), clip => clip.name));
   for (const pack of BUILTIN_PACKS) {
     const card = document.createElement('div');
     card.className = 'builtin-pack';
-    const allIn = pack.clips.every(item => [...clips.values()].some(c => c.name === item.name));
+    const allIn = pack.clips.every(item => installedNames.has(item.name));
     const head = document.createElement('div');
     head.className = 'row spread builtin-pack-head';
     const viewerLink = pack.viewerUrl
@@ -840,7 +931,7 @@ function renderBuiltinPacks() {
     const ul = document.createElement('ul');
     ul.className = 'library builtin-list';
     for (const item of pack.clips) {
-      const has = [...clips.values()].some(c => c.name === item.name);
+      const has = installedNames.has(item.name);
       const li = document.createElement('li');
       li.innerHTML = `<button class="icon" data-prev title="${esc(t('previewClip'))}" aria-label="${esc(t('previewClipAria', { name: item.name }))}">${icon('i-play')}</button>
         <span class="name" title="${esc(item.name)}">${esc(item.name)}</span>
@@ -871,21 +962,26 @@ async function sameVideo(a, b) {
   return true;
 }
 
-async function addFiles(files) {
+async function addFiles(files, scene) {
   let added = 0, skipped = 0, duplicates = 0;
   for (const f of files) {
     if (!(f.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv)$/i.test(f.name))) { skipped++; continue; }
     try {
       const candidates = [...clips.values()].filter(c => c.name === f.name && c.size === f.size);
-      let duplicate = false;
+      let duplicate;
       for (const candidate of candidates) {
         if (await sameVideo(candidate.blob, f) && clips.get(candidate.id)?.blob === candidate.blob) {
-          duplicate = true;
+          duplicate = candidate.id;
           break;
         }
       }
-      if (duplicate) duplicates++;
-      else { await addClip(f, f.name); added++; }
+      const id = duplicate || await addClip(f, f.name);
+      if (duplicate) duplicates++; else added++;
+      if (scene && state.story.scenes.includes(scene)) {
+        scene.clip = id;
+        save();
+        if (Story.scene === scene) Story.preview(Story.idx);
+      }
     } catch (e) {
       notice(t('noticeStoreErr', { name: f.name, msg: e?.message || t('storageLimit') }), { tone: 'err', ms: 0 });
       break;
@@ -893,13 +989,13 @@ async function addFiles(files) {
   }
   const linked = added || duplicates ? linkPendingClips() : 0;
   if (linked) { applyAll(); notice(t('noticeLinked', { n: linked }), { tone: 'good', ms: 3500 }); }
-  else if (added) clipsChanged();
+  else if (added || (scene && duplicates)) clipsChanged();
   if (duplicates && !added && !linked) notice(t('noticeAlreadyInLibrary'));
   else if (skipped && !added && !linked) notice(t('noticeVideoOnly'), { tone: 'warn' });
 }
 let importQueue = Promise.resolve();
-function queueFiles(files) {
-  importQueue = importQueue.then(() => addFiles(files));
+function queueFiles(files, scene) {
+  importQueue = importQueue.then(() => addFiles(files, scene));
 }
 $('#fileInput').onchange = e => { queueFiles([...e.target.files]); e.target.value = ''; };
 panel.addEventListener('dragover', e => { if (!e.dataTransfer?.types?.includes('Files')) return; e.preventDefault(); panel.classList.add('dragover'); });
@@ -1020,8 +1116,7 @@ const TOUR = [
   { key: 'videos', tab: 'videos', art: 'videos', target: () => $('#fileInput').closest('.row'),
     marks: () => [$('#fileInput').closest('label'), $('#tab-videos [data-demo]')] },
   { key: 'library', tab: 'videos', target: () => $('#library') },
-  { key: 'start', tab: 'story', art: 'start', target: () => $('#storyMeta'),
-    marks: () => [$('#storyMeta .seg'), $('#sTitle').closest('label'), $('#sAttract').closest('label')] },
+  { key: 'start', tab: 'story', target: () => $('#storyMeta'), marks: () => [$('#sTitle').closest('label')] },
   { key: 'scenes', tab: 'story', art: 'scenes', target: () => $('.add-scene'),
     marks: () => ['chapter', 'together', 'quiz', 'turns'].map(k => $(`.add-scene .add-${k}`)) },
   { key: 'edit', tab: 'story',
@@ -1127,22 +1222,35 @@ let tourStep = -1, tourMarks = [], tourRaf = 0;
 const tourOpen = () => tourStep >= 0;
 
 function clearTourHighlights() {
+  tourResize.disconnect();
   $$('.tour-target').forEach(el => el.classList.remove('tour-target'));
   $$('.tour-badge').forEach(el => el.remove());
   panel.classList.remove('tour-head-target', 'tour-has-target');
   tourMarks = [];
 }
-// badges live inside the scrolling panel (or the sticky header), so they scroll with their control
+// The badges scroll with their controls. Reposition after layout changes.
+function queueTourMarks() {
+  if (tourMarks.length && !tourRaf) tourRaf = requestAnimationFrame(placeTourMarks);
+}
+const tourResize = new ResizeObserver(queueTourMarks);
+panel.addEventListener('scroll', queueTourMarks, { passive: true });
+addEventListener('resize', queueTourMarks);
+
 function placeTourMarks() {
-  for (const { el, badge } of tourMarks) {
+  tourRaf = 0;
+  const positions = tourMarks.map(({ el, badge }) => {
+    if (!el.isConnected || !el.getClientRects().length) return { badge };
     const box = badge.parentElement;
-    if (!el.isConnected || !el.getClientRects().length) { badge.hidden = true; continue; }
     const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
-    badge.hidden = false;
-    badge.style.left = `${Math.max(2, r.left - b.left - 9)}px`;
-    badge.style.top = `${r.top - b.top + box.scrollTop - 9}px`;
+    return { badge, left: Math.max(2, r.left - b.left - 9), top: r.top - b.top + box.scrollTop - 9 };
+  });
+  for (const { badge, left, top } of positions) {
+    badge.hidden = left === undefined;
+    if (!badge.hidden) {
+      badge.style.left = left + 'px';
+      badge.style.top = top + 'px';
+    }
   }
-  tourRaf = tourOpen() ? requestAnimationFrame(placeTourMarks) : 0;
 }
 
 function renderTour() {
@@ -1162,6 +1270,7 @@ function renderTour() {
   $('#tourSkip').hidden = tourStep === TOUR.length - 1;
 
   clearTourHighlights();
+  if (step.key === 'scenes') $('#scenePicker').open = true;
   const target = step.target?.();
   if (target) {
     target.classList.add('tour-target');
@@ -1179,8 +1288,14 @@ function renderTour() {
     badge.setAttribute('aria-hidden', 'true');
     (el.closest('.panel-head') || panel).append(badge);
     tourMarks.push({ el, badge });
+    tourResize.observe(el);
   });
-  if (!tourRaf) placeTourMarks();
+  if (tourMarks.length) {
+    tourResize.observe(panel);
+    tourResize.observe(document.querySelector('.tab:not([hidden])'));
+    tourResize.observe(panel.querySelector('.panel-head'));
+    queueTourMarks();
+  }
 }
 function startTour(at = 0) {
   if (panel.hidden) togglePanel(true);
@@ -1433,13 +1548,36 @@ function applyAll() {
 }
 
 /* ---------------------------------------------------------------- start */
-let lastFrame = 0;
-function frame(ts) {
-  pollPads();
-  Story.tick(Math.min(100, ts - (lastFrame || ts)));
-  syncTransport();
-  lastFrame = ts;
+let lastFrame = 0, nextTransportUpdate = 0, idleTimer = null;
+function wakeStage() {
+  if (idleTimer === null) return;
+  clearTimeout(idleTimer);
+  idleTimer = null;
+  lastFrame = 0;
   requestAnimationFrame(frame);
+}
+addEventListener('gamepadconnected', wakeStage);
+function frame(ts) {
+  pollPads(ts);
+  const elapsed = ts - (lastFrame || ts);
+  // The waiting screen only advances its clock between input polls.
+  const waiting = Story.phase === 'attract' && Story.s.count == null;
+  Story.tick(waiting ? elapsed : Math.min(100, elapsed));
+  if (ts >= nextTransportUpdate && transport.classList.contains('show')) {
+    syncTransport();
+    nextTransportUpdate = ts + 100;
+  }
+  lastFrame = ts;
+  const idle = !Story.running() || Story.paused ||
+    (Story.phase === 'attract' && Story.s.count == null && panel.hidden);
+  if (idle && nextPadPoll > ts) {
+    idleTimer = setTimeout(() => {
+      idleTimer = null;
+      requestAnimationFrame(frame);
+    }, nextPadPoll - ts);
+  } else {
+    requestAnimationFrame(frame);
+  }
 }
 
 (async function init() {

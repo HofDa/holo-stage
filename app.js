@@ -274,7 +274,7 @@ class Player {
     this.mg.className = 'minigame';
     this.mg.width = 420; this.mg.height = 420;
     this.mg.hidden = true;
-    this.mgCtx = this.mg.getContext('2d');
+    this.mgCtx = null;
     this.label = document.createElement('div');
     this.label.className = 'label';
     this.hud = document.createElement('div');   // story prompts, drawn mirrored like the clip
@@ -325,12 +325,18 @@ class Player {
     this.show(list[0], true);
   }
   setMinigame(on) {
+    if (this.mg.hidden === !on) return;
     this.mg.hidden = !on;
-    if (!on) this.mgCtx.clearRect(0, 0, this.mg.width, this.mg.height);
+    if (on) this.mgCtx ||= this.mg.getContext('2d');
+    else this.mgCtx?.clearRect(0, 0, this.mg.width, this.mg.height);
   }
   blank() {
     this.token++;
-    for (const v of this.vids) { v.classList.remove('on'); v.pause(); v.removeAttribute('src'); v.load(); }
+    for (const v of this.vids) {
+      v.classList.remove('on');
+      if (!v.hasAttribute('src')) continue;
+      v.pause(); v.removeAttribute('src'); v.load();
+    }
   }
   // free play: this player's own clips
   press() {
@@ -486,10 +492,14 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { onInput({ type: 'key', code: e.code }, false); });
 
 const padPrev = {};
-function pollPads() {
+let nextPadPoll = 0;
+function pollPads(now) {
+  if (now < nextPadPoll) return;
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  nextPadPoll = now + 250;
   for (const p of pads) {
     if (!p) continue;
+    nextPadPoll = now;
     p.buttons.forEach((b, i) => {
       const k = `${p.index}:b${i}`;
       const down = b.pressed || b.value > 0.5;
@@ -506,7 +516,10 @@ function pollPads() {
     });
   }
 }
-addEventListener('gamepadconnected', e => { lastInputEl.textContent = t('connectedPad', { id: e.gamepad.id }); });
+addEventListener('gamepadconnected', e => {
+  nextPadPoll = 0;
+  lastInputEl.textContent = t('connectedPad', { id: e.gamepad.id });
+});
 
 /* ---------------------------------------------------------------- clips */
 async function addClip(blob, name) {
