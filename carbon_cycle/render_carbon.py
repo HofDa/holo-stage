@@ -2,7 +2,8 @@
 """
 Renders the carbon cycle diorama (index.html) into Holo Stage clips:
 720x720, 24 fps, H.264 on pure black. Every clip turns at exactly 72 deg/s (one turn per 5 s),
-so the 5 s clips loop seamlessly.
+so the 5 s clips loop seamlessly. Carbon rides on arrows as CO2 molecules; a gauge column
+shows how much CO2 is in the air.
 
   cc_balance_turning.mp4         5 s loop   natural cycle in balance
   cc_photosynthesis_turning.mp4  5 s loop   focus: trees take up CO2
@@ -10,7 +11,7 @@ so the 5 s clips loop seamlessly.
   cc_ocean_turning.mp4           5 s loop   focus: ocean uptake, outgassing, shells sinking
   cc_rock_turning.mp4            5 s loop   focus: limestone and volcano (slow cycle)
   cc_human_turning.mp4           5 s loop   burning coal: more CO2, warmer air
-  cc_story_turning.mp4          25 s        all steps in order, ending with the human phase
+  cc_story_turning.mp4          30 s        all steps in order, ending with the human phase
 
 Usage:
   pip install playwright pillow
@@ -45,7 +46,7 @@ CLIPS = [
     ("ocean", "cc_ocean_turning.mp4", "ocean", 5.0),
     ("rock", "cc_rock_turning.mp4", "rock", 5.0),
     ("human", "cc_human_turning.mp4", "human", 5.0),
-    ("story", "cc_story_turning.mp4", "story", 25.0),
+    ("story", "cc_story_turning.mp4", "story", 30.0),
 ]
 
 
