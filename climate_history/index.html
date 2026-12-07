@@ -74,6 +74,7 @@
       <button id="btnAll" aria-pressed="true"></button>
       <button id="btnStory" aria-pressed="false"></button>
       <button id="btnSpin" aria-pressed="true"></button>
+      <button id="btnFull" title="Vollbild / Fullscreen (f)" aria-label="Fullscreen">⛶</button>
       <a id="lnkExplain" class="btnlink" href="explain.html"></a>
     </div>
     <div class="card lang">
@@ -598,6 +599,15 @@ window.__RENDER_API__ = {
   getDataURL() { return canvas.toDataURL('image/png'); },
   storyLength: STORY_LEN,
 };
+
+// fullscreen (button and key f); hidden where the browser can't do it (e.g. iPhone Safari)
+(function fullscreen() {
+  const b = document.getElementById('btnFull');
+  if (!document.fullscreenEnabled) { b.hidden = true; return; }
+  const toggle = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+  b.onclick = toggle;
+  addEventListener('keydown', e => { if (e.key === 'f') toggle(); });
+})();
 
 syncHud();
 requestAnimationFrame(loop);

@@ -115,6 +115,7 @@
       <button id="zAll" aria-pressed="true">540 Mio. Jahre</button>
       <button id="zCeno" aria-pressed="false">Letzte 70 Mio. Jahre</button>
       <a class="btn" href="index.html">3D-Ansicht</a>
+      <button id="btnFull" title="Vollbild (f)">⛶ Vollbild</button>
     </div>
   </header>
 
@@ -528,6 +529,15 @@ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => dra
   const max = 2.0;
   document.getElementById('bars').innerHTML = rows.map(([n, v, c]) =>
     `<div class="bar"><span>${n}</span><div class="track"><div class="fill" style="width:${(v / max * 100).toFixed(1)}%;background:${c}"></div></div><span class="v">≈ ${fmtNum(v, v < 1 ? 2 : 1)} °C</span></div>`).join('');
+})();
+
+// fullscreen (button and key f); hidden where the browser can't do it (e.g. iPhone Safari)
+(function fullscreen() {
+  const b = document.getElementById('btnFull');
+  if (!document.fullscreenEnabled) { b.hidden = true; return; }
+  const toggle = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+  b.onclick = toggle;
+  addEventListener('keydown', e => { if (e.key === 'f' && !e.target.closest('input, textarea')) toggle(); });
 })();
 
 draw(); renderDetail(); renderMech();

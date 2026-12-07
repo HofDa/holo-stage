@@ -133,6 +133,7 @@ const BUILTIN_PACKS = [
     id: 'climate',
     titleKey: 'packClimate',
     viewerUrl: 'climate_history/index.html',
+    links: [{ url: 'climate_history/explain.html', labelKey: 'openClimate2D' }],   // extra pages next to the 3D button
     clips: [
       { url: 'climate_history/ct_overview_turning.mp4', name: 'Earth temperature – 485 million years, turning (loop)' },
       { url: 'climate_history/ct_story.mp4', name: 'Earth temperature – from 485 million years ago to today' },

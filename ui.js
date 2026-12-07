@@ -921,8 +921,10 @@ function renderBuiltinPacks() {
     const viewerLink = pack.viewerUrl
       ? `<a class="button builtin-3d" href="${esc(pack.viewerUrl)}" target="_blank" rel="noopener" title="${esc(t('open3DViewer'))}">3D ↗</a>`
       : '';
+    const extraLinks = (pack.links || []).map(l =>
+      `<a class="button builtin-3d" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(t(l.labelKey))} ↗</a>`).join('');
     head.innerHTML = `<strong>${esc(t(pack.titleKey))}</strong>
-      <div class="row">${viewerLink}<button class="builtin-all" ${allIn || offline ? 'disabled' : ''}>${esc(allIn ? t('added') : t('addAll'))}</button></div>`;
+      <div class="row">${viewerLink}${extraLinks}<button class="builtin-all" ${allIn || offline ? 'disabled' : ''}>${esc(allIn ? t('added') : t('addAll'))}</button></div>`;
     const allBtn = head.querySelector('.builtin-all');
     if (offline && !allIn) allBtn.title = t('offlineDemoTitle');
     allBtn.onclick = () => importBuiltinItems(pack.clips, allBtn);
