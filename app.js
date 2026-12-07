@@ -116,30 +116,6 @@ const BUILTIN_PACKS = [
     ],
   },
   {
-    id: 'carbon',
-    titleKey: 'packCarbon',
-    viewerUrl: 'carbon_cycle/index.html',
-    clips: [
-      { url: 'carbon_cycle/cc_balance_turning.mp4', name: 'Carbon cycle – in balance, turning (loop)' },
-      { url: 'carbon_cycle/cc_photosynthesis_turning.mp4', name: 'Carbon cycle – photosynthesis, turning (loop)' },
-      { url: 'carbon_cycle/cc_respiration_turning.mp4', name: 'Carbon cycle – respiration & decay, turning (loop)' },
-      { url: 'carbon_cycle/cc_ocean_turning.mp4', name: 'Carbon cycle – ocean, turning (loop)' },
-      { url: 'carbon_cycle/cc_rock_turning.mp4', name: 'Carbon cycle – rock & volcano, turning (loop)' },
-      { url: 'carbon_cycle/cc_human_turning.mp4', name: 'Carbon cycle – burning coal, turning (loop)' },
-      { url: 'carbon_cycle/cc_story_turning.mp4', name: 'Carbon cycle – whole story, turning' },
-    ],
-  },
-  {
-    id: 'climate',
-    titleKey: 'packClimate',
-    viewerUrl: 'climate_history/index.html',
-    links: [{ url: 'climate_history/explain.html', labelKey: 'openClimate2D' }],   // extra pages next to the 3D button
-    clips: [
-      { url: 'climate_history/ct_overview_turning.mp4', name: 'Earth temperature – 485 million years, turning (loop)' },
-      { url: 'climate_history/ct_story.mp4', name: 'Earth temperature – from 485 million years ago to today' },
-    ],
-  },
-  {
     id: 'volcano',
     titleKey: 'packVolcano',
     clips: [
