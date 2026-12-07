@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Temperatur und CO₂</title>
+<title>Klima der Erdgeschichte</title>
 <style>
   :root {
     --bg: #0d1117; --surface: #161b22; --surface2: #1d242d; --border: #2b3440;
     --text: #e8edf3; --muted: #9aa6b4; --faint: #5d6977;
     --warm: #ff8a3d; --warm-soft: rgba(255, 138, 61, 0.22);
     --co2: #4ea3ff; --co2-soft: rgba(78, 163, 255, 0.22);
+    --sea: #3fd6c6;
     --up: #ff6b5a; --down: #58b8ff; --accent: #ffb45a; --today: #ff4d4d;
     --grid: rgba(255, 255, 255, 0.07);
   }
@@ -19,6 +20,7 @@
       --text: #17202b; --muted: #5a6573; --faint: #9aa4b0;
       --warm: #e2621b; --warm-soft: rgba(226, 98, 27, 0.18);
       --co2: #1f6fd1; --co2-soft: rgba(31, 111, 209, 0.16);
+      --sea: #0e9488;
       --up: #d9412f; --down: #1f7fd1; --accent: #c86f00; --today: #d42020;
       --grid: rgba(0, 0, 0, 0.07);
     }
@@ -45,7 +47,7 @@
   @media (max-width: 920px) { .layout { grid-template-columns: minmax(0, 1fr); } }
   .chartbox { position: relative; padding: 8px 6px 4px; }
   .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  svg { display: block; width: 100%; min-width: 780px; height: auto; }
+  #chart { display: block; width: 100%; min-width: 780px; height: auto; }
   .swipe { display: none; }
   @media (max-width: 800px) { .swipe { display: inline; } }
   .tip {
@@ -62,6 +64,8 @@
   .badge { font-size: 12px; font-weight: 650; border-radius: 999px; padding: 2px 9px; border: 1px solid currentColor; }
   .badge.up { color: var(--up); } .badge.down { color: var(--down); } .badge.mixed { color: var(--muted); }
   .detail p { font-size: 14px; margin-bottom: 10px; }
+  .detail .sea { font-size: 13px; }
+  .detail .sea b { color: var(--sea); }
   .detail .fact { font-size: 13px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 10px; }
   .detail h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 12px 0 6px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -83,6 +87,8 @@
   .mech .card { padding: 14px; }
   .mech h3 { font-size: 14px; margin-bottom: 8px; }
   .mech h3 .up { color: var(--up); } .mech h3 .down { color: var(--down); }
+  .tag { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+  .ptext { font-size: 14px; }
   #mechInfo { margin-top: 10px; padding: 12px 14px; font-size: 14px; display: none; }
   #mechInfo b { color: var(--accent); }
   .today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
@@ -108,24 +114,24 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>Temperatur und CO₂ in der Erdgeschichte</h1>
-      <div class="sub">Warum wurde es wärmer oder kälter? Klicke auf die Nummern, die Erdzeitalter oder die Ursachen.</div>
+      <h1>Temperatur, CO₂ und Meeresspiegel in der Erdgeschichte</h1>
+      <div class="sub">Warum wurde es wärmer oder kälter, und warum stieg oder fiel das Meer? Klicke auf die Nummern, die Erdzeitalter oder die Ursachen.</div>
     </div>
     <div class="toolbar">
       <button id="zAll" aria-pressed="true">540 Mio. Jahre</button>
       <button id="zCeno" aria-pressed="false">Letzte 70 Mio. Jahre</button>
       <a class="btn" href="index.html">3D-Ansicht</a>
-      <button id="btnFull" title="Vollbild (f)">⛶ Vollbild</button>
+      <button id="btnFull" title="Vollbild (f)"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="vertical-align:-2px"><path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/></svg> Vollbild</button>
     </div>
   </header>
 
   <div class="layout">
     <div class="card">
       <div class="chartbox" id="chartbox">
-        <div class="scroll" id="scroll"><svg id="chart" viewBox="0 0 1000 660" role="img" aria-label="Globale Mitteltemperatur und CO₂ der letzten 540 Millionen Jahre"></svg></div>
+        <div class="scroll" id="scroll"><svg id="chart" viewBox="0 0 1000 870" role="img" aria-label="Globale Mitteltemperatur, CO₂ und Meeresspiegel der letzten 540 Millionen Jahre"></svg></div>
         <div class="tip" id="tip"></div>
       </div>
-      <div class="hint"><span class="swipe">← Grafik seitlich wischen → </span>Kurven vereinfacht und geglättet. Temperatur nach Judd et al. 2024 (ab 485 Mio. J.), CO₂ grob nach GEOCARB III und Proxydaten. Einzelwerte sind unsicher, die großen Muster gut belegt.</div>
+      <div class="hint"><span class="swipe">← Grafik seitlich wischen → </span>Kurven vereinfacht und geglättet. Temperatur nach Judd et al. 2024 (ab 485 Mio. J.), CO₂ grob nach GEOCARB III und Proxydaten, Meeresspiegel grob nach Haq &amp; Schutter 2008, Haq 2014 und Miller et al. 2005. Einzelwerte sind unsicher (beim Meeresspiegel oft um den Faktor 2), die großen Muster gut belegt.</div>
     </div>
     <aside class="card detail" id="detail" aria-live="polite"></aside>
   </div>
@@ -139,6 +145,19 @@
       <div class="card"><h3>◆ Weitere Klimafaktoren</h3><div class="chips" id="mOther"></div></div>
     </div>
     <div class="card" id="mechInfo"></div>
+  </section>
+
+  <section>
+    <h2>Warum ändert sich der Meeresspiegel?</h2>
+    <div class="sub">Zwei Dinge bestimmen ihn vor allem: wie viel Wasser als Eis an Land liegt, und wie viel Platz die Ozeanbecken haben.</div>
+    <div class="mech">
+      <div class="card"><h3>🧊 Eis an Land <span class="tag">schnell · Jahrtausende</span></h3>
+        <p class="ptext">Liegt Wasser als Eis auf den Kontinenten, fehlt es im Meer. In der letzten Eiszeit lag der Meeresspiegel 120 m tiefer. Würde alles heutige Eis schmelzen, stiege er um rund 65 m (Grönland ≈ 7 m, Antarktis ≈ 58 m).</p></div>
+      <div class="card"><h3>🌋 Ozeanböden <span class="tag">langsam · Millionen Jahre</span></h3>
+        <p class="ptext">Junge Ozeanrücken sind warm, liegen höher und verdrängen Wasser. Bricht ein Superkontinent auseinander, entstehen viele davon: Der Meeresspiegel steigt um bis zu 200 m (Kreidezeit). In einem Superkontinent sind die Ozeanböden alt und tief: Er sinkt (Perm, Trias).</p></div>
+      <div class="card"><h3>🌡️ Warmes Wasser <span class="tag">heute wichtig</span></h3>
+        <p class="ptext">Wasser dehnt sich aus, wenn es wärmer wird. Etwa die Hälfte des Anstiegs seit 1970 kommt daher, der Rest vor allem von schmelzenden Gletschern und Eisschilden. Seit 1900: rund +20 cm. Bis 2100: etwa +0,3 bis +1 m, je nach Emissionen (IPCC).</p></div>
+    </div>
   </section>
 
   <section>
@@ -172,9 +191,13 @@
         <li>Judd, E. J. et al. (2024): A 485-million-year history of Earth’s surface temperature. <i>Science</i> 385. <a href="https://doi.org/10.1126/science.adk3705">doi:10.1126/science.adk3705</a></li>
         <li>Berner, R. A. &amp; Kothavala, Z. (2001): GEOCARB III. <i>American Journal of Science</i> 301. <a href="https://doi.org/10.2475/ajs.301.2.182">doi:10.2475/ajs.301.2.182</a></li>
         <li>The Cenozoic CO₂ Proxy Integration Project (2023): Toward a Cenozoic history of atmospheric CO₂. <i>Science</i> 382.</li>
+        <li>Haq, B. U. &amp; Schutter, S. R. (2008): A chronology of Paleozoic sea-level changes. <i>Science</i> 322. <a href="https://doi.org/10.1126/science.1161648">doi:10.1126/science.1161648</a></li>
+        <li>Haq, B. U. (2014): Cretaceous eustasy revisited. <i>Global and Planetary Change</i> 113.</li>
+        <li>Miller, K. G. et al. (2005): The Phanerozoic record of global sea-level change. <i>Science</i> 310. <a href="https://doi.org/10.1126/science.1116412">doi:10.1126/science.1116412</a></li>
         <li>Lenton, T. M. et al. (2018): Earth system evolution of biogeochemical cycles. <i>Earth-Science Reviews</i>. <a href="https://doi.org/10.1016/j.earscirev.2017.12.004">doi:10.1016/j.earscirev.2017.12.004</a></li>
         <li>Early Triassic super-greenhouse climate driven by vegetation collapse (2025). <i>Nature Communications</i>. <a href="https://doi.org/10.1038/s41467-025-60396-y">doi:10.1038/s41467-025-60396-y</a></li>
         <li>Copernicus Climate Change Service: Global Climate Highlights (ERA5). <a href="https://climate.copernicus.eu/">climate.copernicus.eu</a></li>
+        <li>IPCC (2021): AR6 WG I, Kapitel 9 – Ozean, Kryosphäre und Meeresspiegel.</li>
         <li>IPCC (2023): AR6 Synthesis Report. <a href="https://www.ipcc.ch/report/ar6/syr/">ipcc.ch/report/ar6/syr</a></li>
       </ul>
       <div class="note">Die Kurven sind für den Unterricht vereinfacht: gerundet, geglättet und ohne Fehlerbereiche. Für genaue Werte bitte die Originaldaten verwenden.</div>
@@ -186,7 +209,7 @@
 <script>
 'use strict';
 const C = window.CLIMATE;
-const tempAt = C.sampler(C.TEMP), co2At = C.sampler(C.CO2);
+const tempAt = C.sampler(C.TEMP), co2At = C.sampler(C.CO2), seaAt = C.sampler(C.SEA);
 const TEMP_START = C.TEMP[0][0];
 
 /* ---------------------------------------------------------------- content */
@@ -235,47 +258,47 @@ const MECH = {
   sun:      { dir: 'other', name: 'Schwächere junge Sonne', text: 'Die Sonne wird langsam heller. Vor 450 Mio. Jahren strahlte sie etwa 4 % schwächer. Deshalb konnte es damals trotz viel CO₂ Eiszeiten geben.' },
 };
 
-// t: temperature trend, c: CO2 trend (up / down / mixed)
+// t: temperature trend, c: CO2 trend, s: sea level trend (up / down / mixed); sea: what happened to the sea
 const EVENTS = [
-  { ma: 480, span: [500, 470], title: 'Sehr warm im frühen Erdaltertum', t: 'up', c: 'up', mech: ['volcano'],
+  { ma: 480, span: [500, 470], title: 'Sehr warm im frühen Erdaltertum', t: 'up', c: 'up', s: 'up', sea: 'Der Meeresspiegel steigt auf einen der höchsten Stände der Erdgeschichte. Flache Meere überfluten die Ränder der Kontinente.', mech: ['volcano'],
     text: 'Die Luft enthält viel CO₂, vielleicht zehnmal so viel wie heute. Vulkane geben laufend CO₂ ab, aber an Land gibt es noch keine Pflanzen, die beim Binden helfen.',
     fact: 'Leben gibt es fast nur im Meer.' },
-  { ma: 445, span: [450, 443], title: 'Eiszeit am Ende des Ordoviziums', t: 'down', c: 'down', mech: ['weather', 'mountains', 'plants', 'ice', 'sun', 'tectonic'],
+  { ma: 445, span: [450, 443], title: 'Eiszeit am Ende des Ordoviziums', t: 'down', c: 'down', s: 'down', sea: 'Weil viel Wasser als Eis an Land liegt, sinkt der Meeresspiegel um rund 100 Meter.', mech: ['weather', 'mountains', 'plants', 'ice', 'sun', 'tectonic'],
     text: 'Junge Gebirge verwittern und binden CO₂, die ersten Moose an Land verstärken das. Gondwana liegt am Südpol, Eis wächst und wirft Sonnenlicht zurück.',
     fact: 'CO₂ war immer noch hoch. Weil die Sonne schwächer war, reichte schon ein Rückgang für eine Eiszeit.' },
-  { ma: 425, span: [440, 405], title: 'Wieder wärmer im Silur und Devon', t: 'up', c: 'mixed', mech: ['ice', 'volcano'],
+  { ma: 425, span: [440, 405], title: 'Wieder wärmer im Silur und Devon', t: 'up', c: 'mixed', s: 'up', sea: 'Das Schmelzwasser lässt den Meeresspiegel wieder steigen.', mech: ['ice', 'volcano'],
     text: 'Das Eis schmilzt, dunkler Boden und Meer nehmen mehr Sonnenlicht auf. Vulkane liefern weiter CO₂, das Klima wird wieder warm.' },
-  { ma: 370, span: [385, 359], title: 'Die ersten Wälder', t: 'down', c: 'down', mech: ['plants', 'weather'],
+  { ma: 370, span: [385, 359], title: 'Die ersten Wälder', t: 'down', c: 'down', s: 'mixed', mech: ['plants', 'weather'],
     text: 'Bäume mit tiefen Wurzeln breiten sich aus. Sie zersetzen Gestein (Verwitterung) und speichern Kohlenstoff in Holz und Boden. CO₂ fällt stark.',
     fact: 'Lebewesen verändern das Klima – nicht nur umgekehrt.' },
-  { ma: 315, span: [340, 290], title: 'Kohlesümpfe und große Eiszeit', t: 'down', c: 'down', mech: ['plants', 'mountains', 'weather', 'ice', 'tectonic'],
+  { ma: 315, span: [340, 290], title: 'Kohlesümpfe und große Eiszeit', t: 'down', c: 'down', s: 'down', sea: 'Die Eisschilde wachsen und schmelzen immer wieder. Der Meeresspiegel schwankt dabei um bis zu 100 Meter, Küstensümpfe werden überflutet und fallen wieder trocken.', mech: ['plants', 'mountains', 'weather', 'ice', 'tectonic'],
     text: 'In riesigen Sumpfwäldern werden Pflanzenreste begraben und zu Kohle. CO₂ sinkt fast auf heutige Werte, Gondwana am Südpol trägt große Eisschilde.',
     fact: 'Ein großer Teil der Steinkohle, die wir heute verbrennen, stammt aus dieser Zeit.' },
-  { ma: 275, span: [290, 260], title: 'Pangäa wird trocken und warm', t: 'up', c: 'up', mech: ['tectonic', 'ice', 'volcano'],
+  { ma: 275, span: [290, 260], title: 'Pangäa wird trocken und warm', t: 'up', c: 'up', s: 'down', sea: 'Im Superkontinent Pangäa sind die Ozeanböden alt, kalt und tief. Der Meeresspiegel ist niedrig, obwohl das Eis schmilzt.', mech: ['tectonic', 'ice', 'volcano'],
     text: 'Die Kontinente bilden den Superkontinent Pangäa, sein Inneres wird trocken. Kohlesümpfe verschwinden, das Eis schmilzt, CO₂ steigt wieder.' },
-  { ma: 252, span: [253, 248], title: 'Perm-Trias-Krise: Sibirischer Trapp', t: 'up', c: 'up', mech: ['volcano', 'storage', 'vegloss'],
+  { ma: 252, span: [253, 248], title: 'Perm-Trias-Krise: Sibirischer Trapp', t: 'up', c: 'up', s: 'mixed', mech: ['volcano', 'storage', 'vegloss'],
     text: 'Gewaltige Vulkanausbrüche in Sibirien setzen enorme Mengen CO₂ frei, auch weil Magma Kohle- und Kalkschichten erhitzt. Die Erde wird rund 10 °C wärmer, die Meere verlieren Sauerstoff.',
     fact: 'Das größte Massensterben: rund 80–90 % der Meeresarten sterben aus. Weil die Wälder zusammenbrechen, bleibt es Millionen Jahre extrem heiß.' },
-  { ma: 201, span: [202, 200], title: 'Trias-Jura-Grenze: Pangäa reißt auf', t: 'up', c: 'up', mech: ['volcano', 'tectonic'],
+  { ma: 201, span: [202, 200], title: 'Trias-Jura-Grenze: Pangäa reißt auf', t: 'up', c: 'up', s: 'up', sea: 'Neue Ozeane öffnen sich. Ihre jungen, warmen Ozeanrücken liegen höher und verdrängen Wasser – der Meeresspiegel beginnt zu steigen.', mech: ['volcano', 'tectonic'],
     text: 'Beim Aufbrechen von Pangäa entsteht die Zentralatlantische Magmaprovinz (CAMP). Ihre Ausbrüche setzen in Schüben viel CO₂ frei.',
     fact: 'Wieder ein Massensterben – danach beginnt der Aufstieg der Dinosaurier.' },
-  { ma: 94, span: [120, 85], title: 'Treibhaus der Kreidezeit', t: 'up', c: 'up', mech: ['volcano', 'tectonic'],
+  { ma: 94, span: [120, 85], title: 'Treibhaus der Kreidezeit', t: 'up', c: 'up', s: 'up', sea: 'Der Meeresspiegel liegt wohl 100 bis 250 m höher als heute: kein Eis, und viele junge Ozeanrücken verdrängen Wasser. Ein flaches Meer teilt Nordamerika in zwei Teile.', mech: ['volcano', 'tectonic'],
     text: 'Schnelle Plattenbewegung und große Unterwasser-Vulkanplateaus geben viel CO₂ ab. An den Polen gibt es kein dauerhaftes Eis, der Meeresspiegel liegt weit höher als heute.',
     fact: 'Dinosaurier lebten sogar in der Nähe der Pole.' },
-  { ma: 66, span: [67, 65], title: 'Asteroid und Dekkan-Vulkane', t: 'mixed', c: 'up', mech: ['aerosol', 'volcano'],
+  { ma: 66, span: [67, 65], title: 'Asteroid und Dekkan-Vulkane', t: 'mixed', c: 'up', s: 'mixed', mech: ['aerosol', 'volcano'],
     text: 'Ein Asteroid schlägt ein: Staub und Schwefel verdunkeln die Sonne, es wird für einige Jahre kalt. Gleichzeitig geben die Dekkan-Vulkane in Indien CO₂ ab.',
     fact: 'Die Dinosaurier (außer den Vögeln) sterben aus.' },
-  { ma: 56, span: [56.5, 55.5], title: 'PETM: plötzliche Hitze', t: 'up', c: 'up', mech: ['storage', 'volcano'],
+  { ma: 56, span: [56.5, 55.5], title: 'PETM: plötzliche Hitze', t: 'up', c: 'up', s: 'mixed', mech: ['storage', 'volcano'],
     text: 'In wenigen tausend Jahren wird sehr viel Kohlenstoff frei, wahrscheinlich durch Vulkanismus im Nordatlantik und Methan aus dem Meeresboden. Die Erde wird rund 5 °C wärmer.',
     fact: 'Bis die Verwitterung das CO₂ wieder gebunden hatte, dauerte es rund 150 000 Jahre. Die PETM ist das beste Vergleichsbeispiel für heute – doch heute geht es noch schneller.' },
-  { ma: 34, span: [35, 33], title: 'Die Antarktis vereist', t: 'down', c: 'down', mech: ['weather', 'tectonic', 'ice'],
+  { ma: 34, span: [35, 33], title: 'Die Antarktis vereist', t: 'down', c: 'down', s: 'down', sea: 'Der neue Eisschild bindet Wasser: Der Meeresspiegel sinkt um rund 50 Meter.', mech: ['weather', 'tectonic', 'ice'],
     text: 'CO₂ fällt unter eine Schwelle. Gleichzeitig trennt sich die Antarktis von Südamerika, eine kalte Meeresströmung umkreist sie. Ein Eisschild entsteht.' },
-  { ma: 12, span: [23, 2.6], title: 'Langsame Abkühlung', t: 'down', c: 'down', mech: ['mountains', 'weather', 'tectonic'],
+  { ma: 12, span: [23, 2.6], title: 'Langsame Abkühlung', t: 'down', c: 'down', s: 'down', mech: ['mountains', 'weather', 'tectonic'],
     text: 'Himalaya und Anden heben sich, frisches Gestein verwittert und bindet CO₂. Neue Meeresstraßen (z. B. die Schließung von Panama) verändern die Strömungen.' },
-  { ma: 1.3, span: [2.58, 0.01], title: 'Eiszeitalter', t: 'mixed', c: 'mixed', mech: ['orbit', 'ice'],
+  { ma: 1.3, span: [2.58, 0.01], title: 'Eiszeitalter', t: 'mixed', c: 'mixed', s: 'mixed', sea: 'In Kaltzeiten liegt der Meeresspiegel bis zu 120 m tiefer als heute. Man konnte zu Fuß von England nach Frankreich gehen.', mech: ['orbit', 'ice'],
     text: 'Kalt- und Warmzeiten wechseln sich ab. Auslöser sind kleine Änderungen der Erdbahn, Eis und CO₂ (zwischen etwa 180 und 280 ppm) verstärken sie.',
     fact: 'Auf dem Höhepunkt der letzten Eiszeit vor 20 000 Jahren war es global etwa 6 °C kälter als vor der Industrialisierung.' },
-  { ma: 0, span: [0.0002, 0], title: 'Heute: der Mensch', t: 'up', c: 'up', mech: ['fossil', 'vegloss'],
+  { ma: 0, span: [0.0002, 0], title: 'Heute: der Mensch', t: 'up', c: 'up', s: 'up', sea: 'Seit 1900 ist der Meeresspiegel um rund 20 cm gestiegen, zuletzt um etwa 4 mm pro Jahr: Eis schmilzt, und warmes Wasser dehnt sich aus. Bis 2100 kommen je nach Emissionen etwa 0,3 bis 1 m dazu.', mech: ['fossil', 'vegloss'],
     text: 'Seit etwa 1850 verbrennen wir Kohle, Erdöl und Erdgas und roden Wälder. CO₂ steigt von 280 auf über 420 ppm, die Temperatur von rund 13,5 auf 15 °C.',
     fact: 'Erdgeschichtlich ist 15 °C kühl. Neu ist das Tempo: viel schneller als bei den schnellsten natürlichen Erwärmungen. Menschen und Ökosysteme können sich kaum so schnell anpassen.' },
 ];
@@ -284,10 +307,10 @@ const EVENTS = [
 const svg = document.getElementById('chart');
 const tip = document.getElementById('tip');
 const NS = 'http://www.w3.org/2000/svg';
-const VW = 1000, VH = 660, L = 66, R = 16, PW = VW - L - R;
-const BAND = [0, 30], MARK_Y0 = 50, T_TOP = 120, T_BOT = 370, C_TOP = 420, C_BOT = 600;
+const VW = 1000, VH = 870, L = 66, R = 16, PW = VW - L - R;
+const BAND = [0, 30], MARK_Y0 = 50, T_TOP = 120, T_BOT = 360, C_TOP = 405, C_BOT = 565, S_TOP = 610, S_BOT = 800;
 const T_MIN = 5, T_MAX = 38;
-let C_MAX = 5500;
+let C_MAX = 5500, S_MIN = -150, S_MAX = 250;
 let view = { from: 540, to: 0 };
 let selected = { kind: 'event', i: 0 };
 let mechFilter = null;
@@ -297,6 +320,7 @@ const xOf = ma => L + (view.from - ma) / (view.from - view.to) * PW;
 const maOf = x => view.from - (x - L) / PW * (view.from - view.to);
 const yT = T => T_BOT - (T - T_MIN) / (T_MAX - T_MIN) * (T_BOT - T_TOP);
 const yC = c => C_BOT - Math.min(c, C_MAX) / C_MAX * (C_BOT - C_TOP);
+const yS = m => S_BOT - (Math.max(S_MIN, Math.min(S_MAX, m)) - S_MIN) / (S_MAX - S_MIN) * (S_BOT - S_TOP);
 const fmtMa = ma => ma >= 10 ? Math.round(ma).toLocaleString('de-DE') : ma >= 1 ? ma.toLocaleString('de-DE', { maximumFractionDigits: 1 }) : ma.toLocaleString('de-DE', { maximumFractionDigits: 2 });
 const agoText = ma => ma < 0.001 ? 'heute' : ma < 0.01 ? 'seit etwa 1850' : `vor ${fmtMa(ma)} Mio. Jahren`;
 const fmtNum = (v, d = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -333,7 +357,7 @@ function draw() {
     const x0 = Math.max(L, xOf(p.from)), x1 = Math.min(L + PW, xOf(p.to));
     if (x1 <= L || x0 >= L + PW) return;
     const sel = selected.kind === 'period' && selected.i === i;
-    el('rect', { x: x0, y: T_TOP - 8, width: x1 - x0, height: C_BOT - T_TOP + 8, fill: p.col, opacity: sel ? 0.16 : (i % 2 ? 0.035 : 0.06) }, root);
+    el('rect', { x: x0, y: T_TOP - 8, width: x1 - x0, height: S_BOT - T_TOP + 8, fill: p.col, opacity: sel ? 0.16 : (i % 2 ? 0.035 : 0.06) }, root);
     const g = el('g', { class: 'period', tabindex: 0, role: 'button', 'aria-label': `${p.name}, vor ${p.from} bis ${p.to} Mio. Jahren`, style: 'cursor:pointer' }, root);
     el('rect', { x: x0 + 0.5, y: BAND[0], width: Math.max(0, x1 - x0 - 1), height: BAND[1], rx: 3, fill: p.col, opacity: sel ? 1 : 0.8 }, g);
     const w = x1 - x0, label = w > p.name.length * 7.6 ? p.name : w > 18 ? p.short : '';
@@ -354,21 +378,27 @@ function draw() {
   }
   el('text', { x: 16, y: (T_TOP + T_BOT) / 2, transform: `rotate(-90 16 ${(T_TOP + T_BOT) / 2})`, 'text-anchor': 'middle', 'font-size': 12.5, fill: col.muted }, svg, 'Temperatur (°C)');
   el('text', { x: 16, y: (C_TOP + C_BOT) / 2, transform: `rotate(-90 16 ${(C_TOP + C_BOT) / 2})`, 'text-anchor': 'middle', 'font-size': 12.5, fill: col.muted }, svg, 'CO₂ (ppm)');
+  for (let m = Math.ceil(S_MIN / 50) * 50; m <= S_MAX; m += 50) {
+    el('line', { x1: L, x2: L + PW, y1: yS(m), y2: yS(m), stroke: col.grid }, svg);
+    el('text', { x: L - 8, y: yS(m) + 4, 'text-anchor': 'end', 'font-size': 12, fill: col.muted }, svg, m > 0 ? `+${m}` : m);
+  }
+  el('text', { x: 16, y: (S_TOP + S_BOT) / 2, transform: `rotate(-90 16 ${(S_TOP + S_BOT) / 2})`, 'text-anchor': 'middle', 'font-size': 12.5, fill: col.muted }, svg, 'Meeresspiegel (m)');
   const span = view.from - view.to, stepX = span > 300 ? 50 : span > 100 ? 20 : 10;
   for (let ma = Math.floor(view.from / stepX) * stepX; ma >= view.to; ma -= stepX) {
     const x = xOf(ma);
-    el('line', { x1: x, x2: x, y1: C_BOT, y2: C_BOT + 5, stroke: col.faint }, svg);
-    el('text', { x, y: C_BOT + 20, 'text-anchor': 'middle', 'font-size': 12, fill: col.muted }, svg, ma);
+    el('line', { x1: x, x2: x, y1: S_BOT, y2: S_BOT + 5, stroke: col.faint }, svg);
+    el('text', { x, y: S_BOT + 20, 'text-anchor': 'middle', 'font-size': 12, fill: col.muted }, svg, ma);
   }
-  el('text', { x: L + PW / 2, y: C_BOT + 44, 'text-anchor': 'middle', 'font-size': 13, fill: col.muted }, svg, 'Millionen Jahre vor heute');
+  el('text', { x: L + PW / 2, y: S_BOT + 44, 'text-anchor': 'middle', 'font-size': 13, fill: col.muted }, svg, 'Millionen Jahre vor heute');
   el('text', { x: L + 10, y: T_TOP + 6, 'font-size': 13, 'font-weight': 700, fill: col.warm }, root, 'Globale Mitteltemperatur');
   el('text', { x: L + 10, y: C_TOP + 6, 'font-size': 13, 'font-weight': 700, fill: col.co2 }, root, 'CO₂ in der Luft');
+  el('text', { x: L + 10, y: S_TOP + 6, 'font-size': 13, 'font-weight': 700, fill: css('--sea') }, root, 'Meeresspiegel (gegenüber heute)');
 
   // selected span
   const ev = selected.kind === 'event' ? EVENTS[selected.i] : null;
   if (ev) {
     const x0 = xOf(ev.span[0]), x1 = Math.max(xOf(ev.span[1]), x0 + 3);
-    el('rect', { x: x0, y: T_TOP - 8, width: x1 - x0, height: C_BOT - T_TOP + 8, fill: col.accent, opacity: 0.14 }, root);
+    el('rect', { x: x0, y: T_TOP - 8, width: x1 - x0, height: S_BOT - T_TOP + 8, fill: col.accent, opacity: 0.14 }, root);
   }
 
   // Quaternary glacial cycles, only when zoomed in
@@ -384,6 +414,17 @@ function draw() {
   el('path', { d: toD(tp), fill: 'none', stroke: col.warm, 'stroke-width': 3, 'stroke-linejoin': 'round' }, root);
   el('path', { d: toD(cp) + `L${xOf(view.to)} ${C_BOT}L${xOf(view.from)} ${C_BOT}Z`, fill: 'url(#gC)' }, root);
   el('path', { d: toD(cp), fill: 'none', stroke: col.co2, 'stroke-width': 3, 'stroke-linejoin': 'round' }, root);
+  const sea = css('--sea'), sp = curvePath(seaAt, view.from, view.to, yS);
+  el('path', { d: toD(sp) + `L${xOf(view.to)} ${yS(0)}L${xOf(view.from)} ${yS(0)}Z`, fill: sea, opacity: 0.2 }, root);
+  el('line', { x1: L, x2: L + PW, y1: yS(0), y2: yS(0), stroke: sea, 'stroke-width': 1.2, opacity: 0.8 }, root);
+  el('text', { x: L + PW - 6, y: yS(0) + 14, 'text-anchor': 'end', 'font-size': 11, fill: col.muted }, root, 'heutiger Meeresspiegel');
+  el('path', { d: toD(sp), fill: 'none', stroke: sea, 'stroke-width': 3, 'stroke-linejoin': 'round' }, root);
+  if (span < 100) {   // glacial sea levels: up to 120 m lower than today
+    const x0 = xOf(2.58), x1 = xOf(0);
+    el('rect', { x: x0, y: yS(8), width: x1 - x0, height: yS(-120) - yS(8), fill: css('--down'), opacity: 0.22 }, root);
+    el('text', { x: x0 - 4, y: yS(-120) + 4, 'text-anchor': 'end', 'font-size': 11, fill: col.muted }, root, 'Eiszeiten: bis −120 m');
+  }
+  el('text', { x: L + PW - 6, y: yS(0) - 8, 'text-anchor': 'end', 'font-size': 11, fill: col.today }, root, `seit 1900: +${fmtNum(C.SEA_RISE_1900 * 100)} cm`);
   if (view.from > TEMP_START) {
     el('text', { x: (xOf(view.from) + xOf(TEMP_START)) / 2, y: yT(20), 'text-anchor': 'middle', 'font-size': 11, fill: col.faint }, root, 'keine globale');
     el('text', { x: (xOf(view.from) + xOf(TEMP_START)) / 2, y: yT(20) + 14, 'text-anchor': 'middle', 'font-size': 11, fill: col.faint }, root, 'Rekonstruktion');
@@ -400,19 +441,21 @@ function draw() {
   el('text', { x: L + PW - 6, y: yC(C.CO2_TODAY) - 8, 'text-anchor': 'end', 'font-size': 11, fill: col.today }, root, `heute ≈ ${C.CO2_TODAY} ppm`);
 
   // hover crosshair
-  const hover = el('line', { x1: 0, x2: 0, y1: T_TOP - 8, y2: C_BOT, stroke: col.muted, 'stroke-width': 1, opacity: 0, 'pointer-events': 'none' }, svg);
+  const hover = el('line', { x1: 0, x2: 0, y1: T_TOP - 8, y2: S_BOT, stroke: col.muted, 'stroke-width': 1, opacity: 0, 'pointer-events': 'none' }, svg);
   const dotT = el('circle', { r: 4, fill: col.warm, opacity: 0, 'pointer-events': 'none' }, svg), dotC = el('circle', { r: 4, fill: col.co2, opacity: 0, 'pointer-events': 'none' }, svg);
-  const hit = el('rect', { x: L, y: T_TOP - 8, width: PW, height: C_BOT - T_TOP + 8, fill: 'transparent' }, svg);
+  const dotS = el('circle', { r: 4, fill: css('--sea'), opacity: 0, 'pointer-events': 'none' }, svg);
+  const hit = el('rect', { x: L, y: T_TOP - 8, width: PW, height: S_BOT - T_TOP + 8, fill: 'transparent' }, svg);
   const move = ev3 => {
     const pt = svg.createSVGPoint(); pt.x = ev3.clientX; pt.y = ev3.clientY;
     const p = pt.matrixTransform(svg.getScreenCTM().inverse());
     const ma = Math.max(view.to, Math.min(view.from, maOf(p.x))), x = xOf(ma);
     const per = PERIODS.find(q => ma <= q.from && ma >= q.to) || PERIODS[PERIODS.length - 1];
-    const hasT = ma <= TEMP_START, T = tempAt(ma), c = co2At(ma);
+    const hasT = ma <= TEMP_START, T = tempAt(ma), c = co2At(ma), s = seaAt(ma);
     hover.setAttribute('x1', x); hover.setAttribute('x2', x); hover.setAttribute('opacity', 0.6);
     dotT.setAttribute('cx', x); dotT.setAttribute('cy', yT(T)); dotT.setAttribute('opacity', hasT ? 1 : 0);
     dotC.setAttribute('cx', x); dotC.setAttribute('cy', yC(c)); dotC.setAttribute('opacity', 1);
-    tip.innerHTML = `<b>${agoText(ma)}</b> · ${per.name}<br>${hasT ? `Temperatur ≈ ${fmtNum(T)} °C` : 'Temperatur: keine Rekonstruktion'}<br>CO₂ ≈ ${fmtNum(Math.round(c / 50) * 50)} ppm`;
+    dotS.setAttribute('cx', x); dotS.setAttribute('cy', yS(s)); dotS.setAttribute('opacity', 1);
+    tip.innerHTML = `<b>${agoText(ma)}</b> · ${per.name}<br>${hasT ? `Temperatur ≈ ${fmtNum(T)} °C` : 'Temperatur: keine Rekonstruktion'}<br>CO₂ ≈ ${fmtNum(Math.round(c / 50) * 50)} ppm<br>Meeresspiegel ≈ ${Math.round(s / 10) * 10 > 0 ? '+' : ''}${fmtNum(Math.round(s / 10) * 10)} m`;
     const box = document.getElementById('chartbox').getBoundingClientRect();
     const sx = ev3.clientX - box.left, flip = sx > box.width * 0.62;
     tip.style.left = `${flip ? sx - tip.offsetWidth - 14 : sx + 14}px`;
@@ -421,7 +464,7 @@ function draw() {
   };
   hit.addEventListener('pointermove', move);
   hit.addEventListener('pointerdown', move);
-  hit.addEventListener('pointerleave', () => { tip.style.opacity = 0; hover.setAttribute('opacity', 0); dotT.setAttribute('opacity', 0); dotC.setAttribute('opacity', 0); });
+  hit.addEventListener('pointerleave', () => { tip.style.opacity = 0; hover.setAttribute('opacity', 0); dotT.setAttribute('opacity', 0); dotC.setAttribute('opacity', 0); dotS.setAttribute('opacity', 0); });
 
   // event markers in rows under the band, with a thin line down to the curve
   const rows = [], R0 = 11;
@@ -465,10 +508,12 @@ function renderDetail() {
   } else {
     const e = EVENTS[selected.i];
     const tb = `<span class="badge ${e.t}">Temperatur ${ARROW[e.t]}</span>`, cb = `<span class="badge ${e.c}">CO₂ ${ARROW[e.c]}</span>`;
+    const sb = e.s ? `<span class="badge ${e.s}">Meer ${ARROW[e.s]}</span>` : '';
     box.innerHTML = `<div class="when">${selected.i + 1} / ${EVENTS.length} · ${agoText(e.ma)}</div>
       <h2>${e.title}</h2>
-      <div class="badges">${tb}${cb}</div>
+      <div class="badges">${tb}${cb}${sb}</div>
       <p>${e.text}</p>
+      ${e.sea ? `<p class="sea"><b>Meeresspiegel:</b> ${e.sea}</p>` : ''}
       ${e.fact ? `<p class="fact">${e.fact}</p>` : ''}
       <h3>Ursachen</h3>
       <div class="chips">${e.mech.map(k => chip(k, mechFilter === k)).join('')}</div>
@@ -510,6 +555,7 @@ function setMech(k) {
 function setView(v, redraw = true) {
   view = v === 'ceno' ? { from: 70, to: 0 } : { from: 540, to: 0 };
   C_MAX = v === 'ceno' ? 2200 : 5500;   // zoomed in, the CO2 axis zooms too
+  S_MAX = v === 'ceno' ? 150 : 250;
   document.getElementById('zAll').setAttribute('aria-pressed', String(v !== 'ceno'));
   document.getElementById('zCeno').setAttribute('aria-pressed', String(v === 'ceno'));
   if (redraw) draw();

@@ -19,6 +19,17 @@ window.CLIMATE = {
     [80, 800], [66, 750], [52, 1200], [40, 900], [34, 700], [25, 500], [15, 450], [5, 380],
     [2.6, 300], [0, 280],
   ],
+  // [million years ago, sea level in metres above today], very rough: Palaeozoic after Haq & Schutter
+  // (2008), Mesozoic/Cenozoic after Haq (2014, 2018) and Miller et al. (2005). Estimates differ by
+  // up to a factor of two; glacial swings of the last 2.6 million years are averaged out.
+  SEA: [
+    [540, 30], [520, 80], [500, 140], [480, 170], [460, 210], [450, 200], [445, 80], [438, 140],
+    [420, 130], [400, 100], [385, 170], [372, 190], [360, 120], [340, 90], [320, 60], [300, 40],
+    [280, 40], [260, 20], [252, 10], [240, 20], [220, 20], [200, 20], [180, 60], [160, 100],
+    [145, 120], [120, 140], [100, 180], [92, 220], [80, 180], [66, 120], [56, 100], [45, 80],
+    [34, 30], [25, 40], [15, 50], [5, 20], [2.6, 0], [0, 0],
+  ],
+  SEA_RISE_1900: 0.2,   // m since 1900 (IPCC AR6)
   T_PREIND: 13.5,   // 1850–1900, Copernicus ERA5
   T_TODAY: 15.1,    // 2024, Copernicus ERA5
   CO2_PREIND: 280,
