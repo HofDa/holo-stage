@@ -116,6 +116,20 @@ const BUILTIN_PACKS = [
     ],
   },
   {
+    id: 'carbon',
+    titleKey: 'packCarbon',
+    viewerUrl: 'carbon_cycle/index.html',
+    clips: [
+      { url: 'carbon_cycle/cc_balance_turning.mp4', name: 'Carbon cycle – in balance, turning (loop)' },
+      { url: 'carbon_cycle/cc_photosynthesis_turning.mp4', name: 'Carbon cycle – photosynthesis, turning (loop)' },
+      { url: 'carbon_cycle/cc_respiration_turning.mp4', name: 'Carbon cycle – respiration & decay, turning (loop)' },
+      { url: 'carbon_cycle/cc_ocean_turning.mp4', name: 'Carbon cycle – ocean, turning (loop)' },
+      { url: 'carbon_cycle/cc_rock_turning.mp4', name: 'Carbon cycle – rock & volcano, turning (loop)' },
+      { url: 'carbon_cycle/cc_human_turning.mp4', name: 'Carbon cycle – burning coal, turning (loop)' },
+      { url: 'carbon_cycle/cc_story_turning.mp4', name: 'Carbon cycle – whole story, turning' },
+    ],
+  },
+  {
     id: 'volcano',
     titleKey: 'packVolcano',
     clips: [

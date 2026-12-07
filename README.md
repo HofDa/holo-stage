@@ -81,5 +81,6 @@ All of these work without drivers, using the *Assign button* step above:
 | `vision.js`, `vision-worker.js` | camera diagnostics and local vision processing |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA install and offline support |
 | `demo/` | volcano demo clips |
+| `carbon_cycle/` | carbon cycle clip pack: 3D viewer (`index.html`) and `render_carbon.py`, which renders the 720 × 720 turning clips |
 
 Videos and settings are stored in the browser (IndexedDB). *Pyramid → Export story and settings* saves the story, players, buttons and layout as JSON. It doesn't include the videos. When you import on another device, clips are re-linked by file name.
