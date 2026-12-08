@@ -57,6 +57,7 @@
 
   <button id="backToEditor" hidden data-i18n="backToEditor">Back to story editor</button>
 
+  <video id="stoneFeed" muted playsinline aria-hidden="true"></video>
   <aside id="panel" class="panel" aria-label="Setup" data-i18n-aria="setupAria" hidden>
     <header class="panel-head">
       <div class="row spread">
@@ -81,6 +82,11 @@
     </header>
 
     <section class="tab" id="tab-vision" role="tabpanel" aria-labelledby="tab-btn-vision" tabindex="0" hidden>
+      <div id="targetSetup" hidden>
+        <h2 id="targetHeading" tabindex="-1" data-i18n="editTarget">Mark target in camera image</h2>
+        <p id="targetInstructions" data-i18n="targetDraw">Mark the target on the table. Draw around it in the image or tap two opposite corners. Keep the camera fixed.</p>
+        <p id="targetKeys" class="hint" data-i18n="targetKeys">Use the arrows to move and Enter to set each corner.</p>
+      </div>
       <h2 data-i18n="visionTitle">Tracking test</h2>
       <p class="hint" data-i18n="visionSetup">Start 60 cm above a 50 × 50 cm board. Use matte red, yellow, green or blue pieces (30–40 mm).</p>
       <div class="grid two">
@@ -102,9 +108,15 @@
         <div class="vision-preview">
           <video id="visionVideo" playsinline muted></video>
           <canvas id="visionOverlay" aria-hidden="true"></canvas>
+          <button id="targetSurface" class="vision-corner" type="button" hidden aria-describedby="targetInstructions targetKeys targetHelp" data-i18n-aria="editTarget" aria-label="Select target"></button>
           <button id="visionCorner" class="vision-corner" type="button" hidden data-i18n-aria="visionCornerAria" aria-label="Select board corner in the camera image"></button>
         </div>
         <p class="hint" id="visionStream"></p>
+      </div>
+      <div id="targetActions" hidden>
+        <p id="targetHelp" role="status"></p>
+        <div class="row"><button id="targetSave" class="primary" disabled data-i18n="useTarget">Use target</button>
+          <button id="targetCancel" data-i18n="backToEditor">Back to story editor</button></div>
       </div>
       <div class="vision-detectors">
         <label class="check"><input type="checkbox" data-vision-mode="color" checked> <span data-i18n="visionColor">Colored pieces · OpenCV.js</span></label>
@@ -128,13 +140,14 @@
         <button id="testStory" hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="testStory">Try story</span></button>
       </div>
       <ol id="scenes" class="scenes"></ol>
+      <div id="storyEmpty">
+        <button class="primary" id="useStarter" data-i18n="useStarter">Start with a template</button>
+        <button data-demo data-i18n="loadDemoStory">Load the volcano demo story</button>
+      </div>
       <details id="scenePicker" class="add-scene">
         <summary><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><span id="pickerLabel">Add a scene</span></summary>
         <div id="addScene"></div>
       </details>
-      <div id="storyEmpty">
-        <button data-demo data-i18n="loadDemoStory">Load the volcano demo story</button>
-      </div>
 
       <details class="more" id="storySettings">
         <summary data-i18n="storySettings">Start screen and playback</summary>

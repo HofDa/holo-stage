@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Morganucodon — Interactive 3D Specimen</title>
 <style>
   :root {
@@ -30,7 +30,7 @@
   .hud {
     position: fixed; inset: 0; pointer-events: none;
     display: flex; flex-direction: column; justify-content: space-between;
-    padding: 18px 20px;
+    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
     transition: opacity 220ms ease;
   }
   body.hud-hidden .hud { opacity: 0; pointer-events: none; }
@@ -127,6 +127,24 @@
     text-align: center; max-width: 420px; z-index: 20;
   }
   #statusBanner[hidden] { display: none; }
+  @media (max-width: 640px) {
+    .top-row { flex-direction: column; align-items: stretch; gap: 8px; }
+    .title-card p, .hint-pill { display: none; }
+    .card { padding: 8px 10px; border-radius: 12px; }
+    .title-card h1 { font-size: 16px; }
+    .top-actions { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; gap: 6px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .top-actions::-webkit-scrollbar { display: none; }
+    .top-actions button, .top-actions a.btn { white-space: nowrap; flex: none; padding: 5px 9px; font-size: 12px; }
+    .controls-bar { gap: 6px 8px; }
+    button, select { font-size: 12px; padding: 5px 9px; }
+    button.primary { padding: 6px 12px; font-size: 12.5px; }
+  }
+  @media (max-height: 500px) {
+    .title-card p, .hint-pill { display: none; }
+    .card { padding: 6px 10px; }
+    .controls-bar { gap: 5px 8px; }
+    button, select { font-size: 11.5px; padding: 4px 8px; }
+  }
 </style>
 </head>
 <body>
@@ -1085,9 +1103,11 @@ function renderScene(width, height, dustTimeSec = -1) {
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
 
-  // Camera matrices
+  // Camera matrices: widen vertical FOV gently on narrow portrait phones so the full specimen fits cleanly
   const aspect = width / Math.max(1, height);
-  const proj = M4.perspective(36 * Math.PI / 180, aspect, 0.05, 30.0);
+  const baseFov = 36 * Math.PI / 180;
+  const vFov = aspect < 0.9 ? 2 * Math.atan(Math.tan(baseFov * 0.5) / Math.max(0.50, aspect)) : baseFov;
+  const proj = M4.perspective(vFov, aspect, 0.05, 30.0);
   const eye = [
     cam.target[0] + cam.dist * Math.cos(cam.pitch) * Math.sin(cam.yaw),
     cam.target[1] + cam.dist * Math.sin(cam.pitch),

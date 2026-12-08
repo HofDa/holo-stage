@@ -1,0 +1,8 @@
+sperrholz-1: 1× L1 Boden, 3× Fuss Boden, 4× Kappe
+sperrholz-2: 1× Ring mit Kanal, 1× Fuss Boden, 2× Fuss Ring
+sperrholz-3: 1× Ring mit Kanal, 3× Fuss Ring
+sperrholz-4: 1× Ring mit Kanal, 3× Fuss Ring
+sperrholz-5: 1× Ring, 3× Fuss Ring
+sperrholz-6: 1× Unteres X, 1× Fuss Ring, 4× Verbinder eng
+sperrholz-7: 1× Oberes X, 4× Verbinder eng, 4× Verbinder, 7× Verbinder Kanal
+sperrholz-8: 5× Verbinder Kanal

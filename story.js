@@ -1,6 +1,6 @@
 /* Holo Stage — story engine.
  * A story is a list of scenes. Animation chapters play by themselves; interactive
- * scenes wait for the group and are driven only by the four player buttons.
+ * scenes wait for the group to use the player buttons or place a tracked piece.
  * Every face gets the same clip plus its own prompt layer (the "hud").
  */
 'use strict';
@@ -218,6 +218,23 @@ const Story = {
 };
 
 const HANDLERS = {
+  stone: {
+    enter(sc, S) {
+      S.cur = null;
+      players.forEach(p => p.blank());
+      S.s.stoneStatus = sc.target ? 'visionStarting' : 'stoneUnset';
+    },
+    hud(sc, S, i) {
+      const lang = S.langFor(i);
+      const instruction = t('stoneInstruction_' + sc.color, {}, lang);
+      return `<div class="hud-top">${hudText('hud-prompt', instruction)}</div>
+        <div class="hud-bottom">${hudText('hud-caption', t(S.s.stoneStatus, {}, lang))}</div>`;
+    },
+    press(sc, S) {
+      if (['stoneUnavailable', 'stoneAspect', 'stoneUnset'].includes(S.s.stoneStatus)) S.advance();
+    },
+  },
+
   /* Start screen: loops until somebody presses, then gives the others a moment to join. */
   attract: {
     press(sc, S, i) {

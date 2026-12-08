@@ -257,6 +257,7 @@ function syncTransport() {
 }
 
 Story.onchange = () => {
+  document.dispatchEvent(new Event('stagechange'));
   wakeStage();
   document.querySelectorAll('#scenes .scene').forEach((li, i) => li.classList.toggle('playing', Story.phase === 'scene' && Story.idx === i));
   const pause = $('#tPause');
@@ -291,6 +292,11 @@ const sceneOptions = (label, controls) =>
   `<details class="scene-options"><summary>${esc(t(label))}</summary><div>${controls}</div></details>`;
 
 function sceneFields(sc) {
+  if (sc.type === 'stone') {
+    const colors = stoneColors.map(color => `<option value="${color}"${color === sc.color ? ' selected' : ''}>${esc(t('vision_' + color))}</option>`).join('');
+    return field(t('pieceColor'), `<select data-k="color">${colors}</select>`) +
+      `<button data-act="target">${esc(t(sc.target ? 'changeTarget' : 'editTarget'))}</button>`;
+  }
   const prompt = () => field(t('playersRead'), textArea('prompt', locVal(sc, 'prompt'), locPh(sc, 'prompt', sc.type + 'Placeholder')));
   const waitingClip = () => field(t('whileWaitingLoop'), clipSelect('clip', sc.clip, t('keepPicture')));
   const successClip = () => field(t('whenMadeItPlay'), clipSelect('successClip', sc.successClip, t('nothingGoOn')));
@@ -389,6 +395,7 @@ function answerLabel(answer, n) {
 }
 
 function sceneIssue(sc) {
+  if (sc.type === 'stone' && !sc.target) return t('needTarget');
   if (sc.type === 'quiz') {
     if (!getLoc(sc, 'question', state.lang, { fallback: true }).trim()) return t('needQuestion');
     const missing = sc.answers.findIndex(a => !getLoc(a, 'text', state.lang, { fallback: true }).trim());
@@ -469,6 +476,29 @@ function storyChanged() {
   if (openScene >= 0) Story.preview(openScene); else Story.attract();
 }
 
+$('#useStarter').onclick = () => {
+  if (state.story.scenes.length) return;
+  const intro = newScene('chapter'), quiz = newScene('quiz'), ending = newScene('chapter');
+  const hasTitle = LANGS.some(lang => getLoc(state.story, 'title', lang).trim());
+  for (const lang of [...LANGS.filter(l => l !== state.lang), state.lang]) {
+    if (!hasTitle) {
+      setLoc(state.story, 'title', t('starterTitle', {}, lang), lang);
+    }
+    for (const [obj, field, key] of [
+      [intro, 'caption', 'starterIntro'], [quiz, 'question', 'starterQuestion'],
+      [quiz.answers[0], 'text', 'starterAnswerA'], [quiz.answers[1], 'text', 'starterAnswerB'],
+      [ending, 'caption', 'starterEnding'],
+    ]) setLoc(obj, field, t(key, {}, lang), lang);
+  }
+  state.story.scenes.push(intro, quiz, ending);
+  state.mode = 'story';
+  openScene = 0;
+  $('#scenePicker').open = false;
+  renderStoryMeta();
+  storyChanged();
+  scenesEl.querySelector('[data-k="caption"]').focus();
+};
+
 renderAddSceneButtons();
 $('#addScene').onclick = e => {
   const type = e.target.closest('[data-type]')?.dataset.type;
@@ -477,7 +507,7 @@ $('#addScene').onclick = e => {
   const sc = newScene(type);
   const at = openScene >= 0 ? openScene + 1 : list.length;
   // start from the clip of the scene before, so the picture doesn't change by accident
-  if (type !== 'chapter' && type !== 'currents') sc.clip = list[at - 1]?.clip || state.story.attractClip || '';
+  if ('clip' in sc && type !== 'chapter') sc.clip = list[at - 1]?.clip || state.story.attractClip || '';
   list.splice(at, 0, sc);
   openScene = at;
   $('#scenePicker').open = false;
@@ -493,6 +523,7 @@ scenesEl.addEventListener('click', e => {
   const sc = list[i];
   const a = Number(btn.dataset.a);
   switch (btn.dataset.act) {
+    case 'target': StoneTarget.edit(sc); return;
     case 'importClip': btn.closest('.chapter-video').querySelector('input[type=file]').click(); return;
     case 'done':
     case 'toggle':
@@ -921,8 +952,10 @@ function renderBuiltinPacks() {
     const viewerLink = pack.viewerUrl
       ? `<a class="button builtin-3d" href="${esc(pack.viewerUrl)}" target="_blank" rel="noopener" title="${esc(t('open3DViewer'))}">3D ↗</a>`
       : '';
+    const extraLinks = (pack.links || []).map(l =>
+      `<a class="button builtin-3d" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(t(l.labelKey))} ↗</a>`).join('');
     head.innerHTML = `<strong>${esc(t(pack.titleKey))}</strong>
-      <div class="row">${viewerLink}<button class="builtin-all" ${allIn || offline ? 'disabled' : ''}>${esc(allIn ? t('added') : t('addAll'))}</button></div>`;
+      <div class="row">${viewerLink}${extraLinks}<button class="builtin-all" ${allIn || offline ? 'disabled' : ''}>${esc(allIn ? t('added') : t('addAll'))}</button></div>`;
     const allBtn = head.querySelector('.builtin-all');
     if (offline && !allIn) allBtn.title = t('offlineDemoTitle');
     allBtn.onclick = () => importBuiltinItems(pack.clips, allBtn);
@@ -1145,8 +1178,8 @@ const TOUR_ART = {
     <path d="M140 104 L96 44" class="a-film"/><path d="M180 104 L224 44" class="a-film"/><path d="M96 44 H224" class="a-dash"/>
     ${volcano(160, 82, 0.9, 'class="a-ghost"')}
     <path d="M14 66 q10 -8 20 0 q-10 8 -20 0 Z M286 66 q10 -8 20 0 q-10 8 -20 0 Z" class="a-eye"/><circle cx="24" cy="66" r="2.6" class="a-pupil"/><circle cx="296" cy="66" r="2.6" class="a-pupil"/>
-    <text x="232" y="36" class="a-sig">${esc(t('art_film'))}</text>
-    <text x="160" y="40" text-anchor="middle" class="a-acc">${esc(t('art_ghost'))}</text>
+    <text x="312" y="34" text-anchor="end" class="a-sig">${esc(t('art_film'))}</text>
+    <text x="160" y="34" text-anchor="middle" class="a-acc">${esc(t('art_ghost'))}</text>
     <text x="160" y="126" text-anchor="middle" class="a-mut">${esc(t('art_screen'))}</text>
     <text x="24" y="88" text-anchor="middle" class="a-mut">${esc(t('art_player'))}</text><text x="296" y="88" text-anchor="middle" class="a-mut">${esc(t('art_player'))}</text>`,
   pyramid: () => `
@@ -1188,7 +1221,8 @@ const TOUR_ART = {
     <text x="50" y="102" text-anchor="middle" class="a-mut">${esc(t('art_loop'))}</text>
     <text x="160" y="102" text-anchor="middle" class="a-mut">${esc(t('art_press'))}</text>
     <text x="270" y="102" text-anchor="middle" class="a-mut">${esc(t('art_begin'))}</text>`,
-  scenes: () => Object.entries(SCENE_TYPES).map(([k, T], i) => {
+  scenes: () => ['chapter', 'together', 'quiz', 'turns'].map((k, i) => {
+    const T = SCENE_TYPES[k];
     const x = 6 + i * 79;
     return `<rect x="${x}" y="22" width="70" height="52" rx="8" class="a-box"/>
       <use href="#${T.icon}" x="${x + 23}" y="34" width="24" height="24" class="a-icon${k === 'chapter' ? '' : ' a-icon-acc'}"/>
@@ -1209,12 +1243,12 @@ const TOUR_ART = {
       }).join('')}`;
   },
   play: () => `
-    <rect x="60" y="8" width="200" height="112" rx="8" class="a-device"/>
-    <circle cx="78" cy="26" r="12" class="a-press"/><circle cx="78" cy="26" r="4" class="a-tap"/>
-    <rect x="96" y="14" width="118" height="24" rx="12" class="a-box"/>
-    ${['i-restart', 'i-prev', 'i-pause', 'i-next'].map((ic, i) => `<use href="#${ic}" x="${104 + i * 27}" y="18" width="16" height="16" class="a-icon"/>`).join('')}
-    <text x="160" y="70" text-anchor="middle" class="a-fg">${esc(t('art_tap'))}</text>
-    <text x="160" y="92" text-anchor="middle" class="a-mut">${esc(t('art_f1'))}</text>`,
+    <rect x="20" y="8" width="280" height="112" rx="8" class="a-device"/>
+    <circle cx="42" cy="28" r="12" class="a-press"/><circle cx="42" cy="28" r="4" class="a-tap"/>
+    <rect x="60" y="16" width="118" height="24" rx="12" class="a-box"/>
+    ${['i-restart', 'i-prev', 'i-pause', 'i-next'].map((ic, i) => `<use href="#${ic}" x="${68 + i * 27}" y="20" width="16" height="16" class="a-icon"/>`).join('')}
+    <text x="160" y="72" text-anchor="middle" class="a-fg" font-size="9.5">${esc(t('art_tap'))}</text>
+    <text x="160" y="94" text-anchor="middle" class="a-mut">${esc(t('art_f1'))}</text>`,
 };
 
 const tourEl = $('#tour');
@@ -1236,13 +1270,26 @@ const tourResize = new ResizeObserver(queueTourMarks);
 panel.addEventListener('scroll', queueTourMarks, { passive: true });
 addEventListener('resize', queueTourMarks);
 
+function syncTourScrollMargin() {
+  const head = panel.querySelector('.panel-head');
+  if (head) panel.style.setProperty('--panel-head-h', `${Math.ceil(head.offsetHeight + 18)}px`);
+}
 function placeTourMarks() {
   tourRaf = 0;
+  syncTourScrollMargin();
+  const headBottom = panel.querySelector('.panel-head')?.getBoundingClientRect().bottom || 0;
   const positions = tourMarks.map(({ el, badge }) => {
     if (!el.isConnected || !el.getClientRects().length) return { badge };
     const box = badge.parentElement;
+    const inHead = box.classList.contains('panel-head');
     const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
-    return { badge, left: Math.max(2, r.left - b.left - 9), top: r.top - b.top + box.scrollTop - 9 };
+    if (!inHead && r.top < headBottom - 4) return { badge };
+    const rightSide = (el.tagName === 'LABEL' && !el.classList.contains('button') && !el.classList.contains('check')) || el.classList.contains('grid');
+    const left = rightSide
+      ? Math.min(b.width - 24, Math.max(4, r.right - b.left - 18))
+      : Math.max(4, r.left - b.left - 9);
+    const rawTop = r.top - b.top + box.scrollTop - 9;
+    return { badge, left, top: inHead ? Math.max(4, rawTop) : rawTop };
   });
   for (const { badge, left, top } of positions) {
     badge.hidden = left === undefined;
@@ -1270,6 +1317,7 @@ function renderTour() {
   $('#tourSkip').hidden = tourStep === TOUR.length - 1;
 
   clearTourHighlights();
+  syncTourScrollMargin();
   if (step.key === 'scenes') $('#scenePicker').open = true;
   const target = step.target?.();
   if (target) {
@@ -1380,7 +1428,8 @@ function faceSVG(d, pts, { size, number, onScreenShort }) {
   const longE = wideTop ? [pts[0], pts[1]] : [pts[3], pts[2]];
   const shortE = wideTop ? [pts[3], pts[2]] : [pts[0], pts[1]];
   const screenE = onScreenShort ? shortE : longE;
-  const screenY = screenE[0][1] + (screenE[0][1] < cy ? size * 4.2 : -size * 4.2);
+  const edgeOffset = Math.min(size * 3.2, Math.abs(cy - screenE[0][1]) * (number ? 0.55 : 0.85));
+  const screenY = screenE[0][1] + (screenE[0][1] < cy ? Math.max(size * 2.2, edgeOffset) : -Math.max(size * 2.2, edgeOffset));
   let out = `<polygon points="${pts.map(p => p.map(v => v.toFixed(2)).join(',')).join(' ')}" class="cut"/>`;
   out += edgeText(...longE, [cx, cy], `${mm(d.a)} mm`, size);
   if (d.b > 0.5) out += edgeText(...shortE, [cx, cy], `${mm(d.b)} mm`, size);

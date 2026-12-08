@@ -1,11 +1,11 @@
-/* Holo Stage — optional camera diagnostics for tangible inputs. */
-(() => {
+/* Holo Stage — camera diagnostics, target selection and tangible story input. */
+const StoneTarget = (() => {
   'use strict';
 
   const panel = document.querySelector('#panel');
   const tab = document.querySelector('#tab-vision');
   const el = name => document.querySelector('#vision' + name);
-  const video = el('Video');
+  let video = el('Video');
   const overlay = el('Overlay');
   const drawing = overlay.getContext('2d');
   const input = document.createElement('canvas');
@@ -21,8 +21,27 @@
   let session = 0, revision = 0, lastFrame, readoutTime = 0;
   let corners = [], cursor, transform, statusKey, statusVars;
   const modes = {};
-  const active = () => !panel.hidden && !tab.hidden && !document.hidden;
+  let gameToken = null, editing = null;
+  let draft = null, first = null, pointerStart = null;
+  let aim = { x: 0.5, y: 0.5 };
+  let armed = false, anchor = null, lastObservation = 0, steadySince = 0;
+  const surface = document.querySelector('#targetSurface');
+  const saveTarget = document.querySelector('#targetSave');
+  const targetHelp = document.querySelector('#targetHelp');
+  function updateTargetHelp() {
+    targetHelp.textContent = first ? t('targetSecond') : draft ? t('targetConfirm') : '';
+  }
+  const inCameraTab = () => !panel.hidden && !tab.hidden;
+  const playingStone = () => panel.hidden && Story.scene?.type === 'stone' && !Story.paused && !document.hidden;
+  const active = () => gameToken === null ? inCameraTab() && !document.hidden : playingStone() && Story.token === gameToken;
+  function gameStatus(key) {
+    if (active() && gameToken !== null) Story.s.stoneStatus = key;
+  }
   function status(key, vars) {
+    if (gameToken !== null) {
+      if (key) gameStatus(['visionRunning', 'visionStarting'].includes(key) ? 'visionStarting' : 'stoneUnavailable');
+      return;
+    }
     statusKey = key;
     statusVars = vars;
     el('Status').textContent = key ? t(key, vars) : '';
@@ -67,7 +86,7 @@
   function stop(key, vars) {
     session++;
     opening = false;
-    if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(videoRequest);
+    if (gameToken === null && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(videoRequest);
     else cancelAnimationFrame(videoRequest);
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
@@ -79,6 +98,7 @@
       disposeMode(name);
     }
     resetCorners();
+    if (editing) { saveTarget.disabled = true; surface.hidden = true; first = pointerStart = null; }
     el('Start').disabled = el('Width').disabled = false;
     el('Stop').disabled = el('Calibrate').disabled = true;
     el('Live').hidden = el('Torch').hidden = true;
@@ -90,6 +110,7 @@
   }
 
   function updateDetectorStatus() {
+    if (gameToken !== null || editing) return;
     el('Detectors').textContent = switches.filter(box => box.checked).map(box => {
       const name = box.dataset.visionMode;
       return t(modes[name]?.status || 'visionLoading', { name: labels[name] });
@@ -106,10 +127,10 @@
   }
 
   function loadSelected() {
-    if (!stream || opening) return;
+    if (!stream || opening || editing) return;
     for (const box of switches) {
       const name = box.dataset.visionMode;
-      if (!box.checked) {
+      if (gameToken !== null ? name !== 'color' : !box.checked) {
         disposeMode(name);
         continue;
       }
@@ -120,6 +141,7 @@
         disposeMode(name);
         modes[name] = { status: 'visionFailed', results: [] };
         console.warn(labels[name], detail);
+        if (gameToken !== null) stop('visionEnded');
         updateDetectorStatus();
       };
       try {
@@ -145,6 +167,7 @@
           mode.results = data.results[name];
           mode.received = now;
           mode.duration = data.duration[name];
+          if (gameToken !== null && name === 'color' && active()) observePieces(mode.results, mode.sent);
           overlayDirty = true;
         };
         mode.worker.onerror = event => fail(event.message);
@@ -194,7 +217,7 @@
   }
 
   function scheduleFrame() {
-    videoRequest = video.requestVideoFrameCallback
+    videoRequest = gameToken === null && video.requestVideoFrameCallback
       ? video.requestVideoFrameCallback(frame)
       : requestAnimationFrame(frame);
   }
@@ -205,9 +228,21 @@
     scheduleFrame();
     const { videoWidth: width, videoHeight: height } = video;
     if (!width || !height) return;
+    if (gameToken !== null && Math.abs(width / height / Story.scene.target.aspect - 1) > 0.025) {
+      stop();
+      gameStatus('stoneAspect');
+      return;
+    }
     if (input.width !== width || input.height !== height) {
       input.width = overlay.width = width;
       input.height = overlay.height = height;
+      if (editing) {
+        if (draft && Math.abs(width / height / draft.aspect - 1) > 0.025) draft = null;
+        first = pointerStart = null;
+        surface.hidden = false;
+        saveTarget.disabled = !draft;
+        updateTargetHelp();
+      }
       revision++;
       overlayDirty = true;
       for (const mode of Object.values(modes)) mode.results = [];
@@ -224,8 +259,8 @@
         overlayDirty = true;
       }
     }
-    if (overlayDirty) { draw(); overlayDirty = false; }
-    if (now - readoutTime > 250) {
+    if (overlayDirty && gameToken === null) { draw(); overlayDirty = false; }
+    if (!editing && gameToken === null && now - readoutTime > 250) {
       renderReadout();
       readoutTime = now;
     }
@@ -302,6 +337,17 @@
   function draw() {
     drawing.clearRect(0, 0, overlay.width, overlay.height);
     drawing.lineWidth = Math.max(2, overlay.width / 400);
+    if (editing) {
+      const rect = first ? makeRect(first, aim) : draft;
+      if (rect) {
+        const x = rect.left * overlay.width, y = rect.top * overlay.height;
+        const w = (rect.right - rect.left) * overlay.width, h = (rect.bottom - rect.top) * overlay.height;
+        drawing.fillStyle = '#ffffff28'; drawing.strokeStyle = '#fff';
+        drawing.fillRect(x, y, w, h); drawing.strokeRect(x, y, w, h);
+      }
+      dot(display(aim), 7, '#fff');
+      return;
+    }
     path(corners.map(display), '#fff', corners.length === 4);
     for (const p of corners) dot(display(p), 7, '#fff');
     if (cursor) dot(display(cursor), 10, '#fff');
@@ -400,14 +446,137 @@
   el('Start').onclick = start;
   el('Stop').onclick = () => stop();
   switches.forEach(box => { box.onchange = loadSelected; });
-  const stopWhenHidden = () => { if (!active() && (opening || stream)) stop(); };
-  const visibility = new MutationObserver(stopWhenHidden);
+  function syncContext() {
+    if (editing && !inCameraTab()) endEdit();
+    const token = playingStone() && Story.scene.target ? Story.token : null;
+    if (token !== gameToken) {
+      stop();
+      gameToken = token;
+      video = token === null ? el('Video') : document.querySelector('#stoneFeed');
+      anchor = null; armed = false; lastObservation = 0;
+      if (token !== null) start();
+    } else if (!active() && (opening || stream)) stop();
+  }
+  document.addEventListener('stagechange', () => queueMicrotask(syncContext));
+  const visibility = new MutationObserver(syncContext);
   for (const node of [panel, tab]) visibility.observe(node, { attributes: true, attributeFilter: ['hidden'] });
   const language = new MutationObserver(() => {
+    if (gameToken !== null) return;
+    if (editing) updateTargetHelp();
     status(statusKey, statusVars);
     if (stream && !opening) updateDetectorStatus();
   });
   language.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-  document.addEventListener('visibilitychange', stopWhenHidden);
-  addEventListener('pagehide', () => stop());
+  document.addEventListener('visibilitychange', syncContext);
+  addEventListener('pagehide', () => { stop(); gameToken = null; video = el('Video'); });
+  addEventListener('pageshow', syncContext);
+
+  function observePieces(results, timestamp) {
+    const sc = Story.scene, target = sc.target;
+    if (!target || performance.now() - timestamp > 500) { anchor = null; return; }
+    const inside = results.filter(p => {
+      const { x, y } = normalized(p);
+      return p.color === sc.color && x >= target.left && x <= target.right && y >= target.top && y <= target.bottom;
+    });
+    if (!inside.length) {
+      armed = true; anchor = null;
+      gameStatus('stonePlace');
+    } else if (!armed) {
+      gameStatus('stoneClear');
+    } else {
+      const same = anchor && timestamp - lastObservation <= 400 &&
+        inside.some(p => Math.hypot(p.x - anchor.x, p.y - anchor.y) <= Math.max(3, anchor.diameter * 0.45));
+      if (!same) { anchor = inside[0]; steadySince = timestamp; }
+      gameStatus('stoneHold');
+      if (timestamp - steadySince >= 600) {
+        SFX.play('good');
+        Story.advance();
+      }
+    }
+    lastObservation = timestamp;
+  }
+
+  function makeRect(a, b) {
+    return { left: Math.min(a.x, b.x), top: Math.min(a.y, b.y),
+      right: Math.max(a.x, b.x), bottom: Math.max(a.y, b.y), aspect: input.width / input.height };
+  }
+  function setCorner(point) {
+    overlayDirty = true;
+    aim = point;
+    if (!first) {
+      first = point;
+      saveTarget.disabled = true;
+      updateTargetHelp();
+      return;
+    }
+    const rect = makeRect(first, point);
+    if (!validStoneTarget(rect)) return;
+    draft = rect; first = null;
+    saveTarget.disabled = false;
+    updateTargetHelp();
+  }
+  function surfacePoint(e) {
+    const r = surface.getBoundingClientRect();
+    return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)),
+      y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) };
+  }
+  surface.onpointerdown = e => {
+    if (!e.isPrimary) return;
+    pointerStart = surfacePoint(e);
+    surface.setPointerCapture(e.pointerId);
+    if (!first) setCorner(pointerStart);
+    else { setCorner(pointerStart); pointerStart = null; }
+  };
+  surface.onpointermove = e => {
+    if (!e.isPrimary || !first) return;
+    aim = surfacePoint(e); overlayDirty = true;
+  };
+  surface.onpointerup = e => {
+    if (e.isPrimary && pointerStart && first && validStoneTarget(makeRect(first, surfacePoint(e)))) setCorner(surfacePoint(e));
+    pointerStart = null;
+  };
+  surface.onpointercancel = () => { pointerStart = null; };
+  surface.onclick = e => { if (!e.detail && !e.pointerType) setCorner(aim); };
+  surface.onkeydown = e => {
+    const step = e.shiftKey ? 0.01 : 0.05;
+    const move = { ArrowUp: [0, -step], ArrowDown: [0, step], ArrowLeft: [-step, 0], ArrowRight: [step, 0] }[e.key];
+    if (!move) return;
+    e.preventDefault(); e.stopPropagation();
+    aim = { x: Math.max(0, Math.min(1, aim.x + move[0])), y: Math.max(0, Math.min(1, aim.y + move[1])) };
+    overlayDirty = true;
+  };
+
+  function endEdit() {
+    editing = draft = first = pointerStart = null;
+    tab.classList.remove('picking-target');
+    document.querySelector('#targetSetup').hidden = document.querySelector('#targetActions').hidden = surface.hidden = true;
+    overlayDirty = true;
+  }
+  function returnToStory(commit) {
+    if (commit && editing && validStoneTarget(draft) && state.story.scenes.includes(editing)) {
+      editing.target = draft;
+      save();
+    }
+    endEdit(); stop();
+    selectTab(document.querySelector('#tab-btn-story'));
+    renderScenes();
+    scenesEl.querySelector('[data-act="target"]')?.focus();
+  }
+  saveTarget.onclick = () => returnToStory(true);
+  document.querySelector('#targetCancel').onclick = () => returnToStory(false);
+
+  return {
+    edit(sc) {
+      stop();
+      editing = sc; draft = sc.target; first = pointerStart = null;
+      aim = { x: 0.5, y: 0.5 };
+      selectTab(document.querySelector('#tab-btn-vision'));
+      tab.classList.add('picking-target');
+      document.querySelector('#targetSetup').hidden = document.querySelector('#targetActions').hidden = false;
+      updateTargetHelp();
+      saveTarget.disabled = surface.hidden = true;
+      document.querySelector('#targetHeading').focus();
+      start();
+    },
+  };
 })();

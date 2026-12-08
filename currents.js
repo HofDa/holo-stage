@@ -387,7 +387,7 @@ const CurrentsGame = (() => {
   }
 
   function renderToTiles(playerList, activeMask) {
-    const W = 384, H = 228;
+    const W = 384, H = 204;
     sctx.fillStyle = '#000';
     sctx.fillRect(0, 0, 420, 420);
 
@@ -406,7 +406,7 @@ const CurrentsGame = (() => {
     fctx.putImageData(fimg, 0, 0);
 
     sctx.save();
-    sctx.translate(18, 96);
+    sctx.translate(18, 118);
     sctx.drawImage(fieldCanvas, 0, 0, W, H);
 
     // Surface shimmer line

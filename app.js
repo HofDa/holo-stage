@@ -11,6 +11,7 @@ const SCENE_TYPES = {
   together: { labelKey: 'sceneTogether', label: 'All together', icon: 'i-together' },
   quiz: { labelKey: 'sceneQuiz', label: 'Quiz', icon: 'i-quiz' },
   turns: { labelKey: 'sceneTurns', label: 'Take turns', icon: 'i-turns' },
+  stone: { labelKey: 'sceneStone', label: 'Place a piece', icon: 'i-setup' },
   currents: { labelKey: 'sceneCurrents', label: 'Ocean currents', icon: 'i-wave' },
 };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
@@ -51,6 +52,7 @@ function newScene(type) {
       clip: '', clips: [],
     };
   }
+  if (type === 'stone') return { ...base, color: 'blue', target: null };
   if (type === 'currents') {
     return {
       ...base,
@@ -116,6 +118,30 @@ const BUILTIN_PACKS = [
     ],
   },
   {
+    id: 'carbon',
+    titleKey: 'packCarbon',
+    viewerUrl: 'carbon_cycle/index.html',
+    clips: [
+      { url: 'carbon_cycle/cc_balance_turning.mp4', name: 'Carbon cycle – in balance, turning (loop)' },
+      { url: 'carbon_cycle/cc_photosynthesis_turning.mp4', name: 'Carbon cycle – photosynthesis, turning (loop)' },
+      { url: 'carbon_cycle/cc_respiration_turning.mp4', name: 'Carbon cycle – respiration & decay, turning (loop)' },
+      { url: 'carbon_cycle/cc_ocean_turning.mp4', name: 'Carbon cycle – ocean, turning (loop)' },
+      { url: 'carbon_cycle/cc_rock_turning.mp4', name: 'Carbon cycle – rock & volcano, turning (loop)' },
+      { url: 'carbon_cycle/cc_human_turning.mp4', name: 'Carbon cycle – burning coal, turning (loop)' },
+      { url: 'carbon_cycle/cc_story_turning.mp4', name: 'Carbon cycle – whole story, turning' },
+    ],
+  },
+  {
+    id: 'climate',
+    titleKey: 'packClimate',
+    viewerUrl: 'climate_history/index.html',
+    links: [{ url: 'climate_history/explain.html', labelKey: 'openClimate2D' }],   // extra pages next to the 3D button
+    clips: [
+      { url: 'climate_history/ct_overview_turning.mp4', name: 'Earth temperature – 485 million years, turning (loop)' },
+      { url: 'climate_history/ct_story.mp4', name: 'Earth temperature – from 485 million years ago to today' },
+    ],
+  },
+  {
     id: 'volcano',
     titleKey: 'packVolcano',
     clips: [
@@ -173,6 +199,13 @@ function seedLegacyI18n(obj, keys, lang) {
   if (Object.keys(entry).length) obj.i18n = { [lang]: entry };
 }
 
+const stoneColors = ['red', 'yellow', 'green', 'blue'];
+function validStoneTarget(rect) {
+  return rect && [rect.left, rect.right, rect.top, rect.bottom, rect.aspect].every(Number.isFinite) &&
+    rect.left >= 0 && rect.right <= 1 && rect.right - rect.left >= 0.03 &&
+    rect.top >= 0 && rect.bottom <= 1 && rect.bottom - rect.top >= 0.03 && rect.aspect > 0;
+}
+
 function normalizeState(s) {
   const out = clone(DEFAULTS);
   if (!s || typeof s !== 'object') {
@@ -209,6 +242,10 @@ function normalizeState(s) {
       .map(sc => {
         const hadI18n = !!(sc.i18n && typeof sc.i18n === 'object');
         const merged = { ...newScene(sc.type), ...sc };
+        if (sc.type === 'stone') {
+          if (!stoneColors.includes(merged.color)) merged.color = 'blue';
+          if (!validStoneTarget(merged.target)) merged.target = null;
+        }
         if (!hadI18n) delete merged.i18n;
         else merged.i18n = clone(sc.i18n);
         if (Array.isArray(merged.answers)) {

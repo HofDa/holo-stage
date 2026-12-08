@@ -18,6 +18,8 @@ Open setup with the button in the top-left corner (move the mouse or tap the cor
 
 On the very first start a short tutorial walks through setup: building the pyramid, loading videos, building scenes, assigning buttons and playing. Open it again any time with the **?** button at the top of the panel.
 
+*Story → Start with a short template* creates an editable introduction, quiz and ending in an empty story without downloading videos.
+
 *Story → Open the volcano example* loads a complete example into an empty story.
 
 1. **Videos → Add video…**: choose one clip, or drag individual video files onto the panel. Use plain, upright, unmirrored videos on a black background. The app rotates and flips each one for its face. Square videos fill the tiles best.
@@ -62,6 +64,12 @@ Open **Setup → Camera** on the phone over HTTPS and mount the rear camera abou
 
 The detectors load from their published asset servers on first use and run in separate local workers. Each detector takes the latest available frame when ready. Video frames stay on the device. Use a connection for the first load of each detector. Leaving the Camera tab or hiding the app releases the camera. The Camera tab is a setup diagnostic for the physical prototype.
 
+### Use a piece to advance the story
+
+Choose **Place a colored piece**, select its color and mark a physical target on the table. In the camera image, drag a rectangle or tap its opposite corners, then choose **Use this area**. Keep the camera in the same position. Replay the scene with the target empty, place the piece and leave it still for about 0.6 seconds. The camera is released when the scene ends, the app is hidden or setup opens. If the target is missing or the camera fails, a player button can skip the scene.
+
+The [German test sheet](usability-test.de.md) contains the three-person authoring task and the iPhone placement trials.
+
 ## Wiring physical buttons
 
 All of these work without drivers, using the *Assign button* step above:
@@ -81,5 +89,7 @@ All of these work without drivers, using the *Assign button* step above:
 | `vision.js`, `vision-worker.js` | camera diagnostics and local vision processing |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA install and offline support |
 | `demo/` | volcano demo clips |
+| `carbon_cycle/` | carbon cycle clip pack: 3D viewer (`index.html`) and `render_carbon.py`, which renders the 720 × 720 turning clips |
+| `climate_history/` | Earth temperature clip pack (last 485 million years, after Judd et al. 2024): 3D viewer (`index.html`), interactive 2D explainer with temperature, CO₂ and sea level (`explain.html`, German) and `render_climate.py` |
 
 Videos and settings are stored in the browser (IndexedDB). *Pyramid → Export story and settings* saves the story, players, buttons and layout as JSON. It doesn't include the videos. When you import on another device, clips are re-linked by file name.
